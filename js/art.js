@@ -330,11 +330,11 @@ function drawCockpit(o = {}) {
   scr(330, H - 108, 300, 80, '#6ef3ff');
   // shield bar
   const sh = o.shield == null ? 1 : o.shield;
-  text('SHIELDS', 345, H - 100, { size: 16, color: '#6ef3ff', shadow: false });
+  text('SHIELDS', 345, H - 100, { max: 270, size: 16, color: '#6ef3ff', shadow: false });
   ctx.fillStyle = '#123'; ctx.fillRect(345, H - 78, 270, 14);
   ctx.fillStyle = sh > 0.35 ? '#6ef3ff' : '#ff5050'; ctx.fillRect(345, H - 78, 270 * sh, 14);
-  text(o.mode || 'BATTLE MODE', 345, H - 56, { size: 14, color: '#ff6a6a', shadow: false });
-  text(o.transform || 'COG: JAMMED', 615, H - 56, { size: 14, color: o.transformColor || '#ffb347', align: 'right', shadow: false });
+  text(o.mode || 'BATTLE MODE', 345, H - 56, { max: 120, size: 14, color: '#ff6a6a', shadow: false });
+  text(o.transform || 'COG: JAMMED', 615, H - 56, { max: 145, size: 14, color: o.transformColor || '#ffb347', align: 'right', shadow: false });
   // warning light
   const blink = o.warning && (t * 2 % 1) < 0.5;
   ctx.fillStyle = blink ? '#ff2a2a' : '#401010';

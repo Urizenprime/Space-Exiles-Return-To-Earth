@@ -627,14 +627,14 @@ class Dungeon {
     ctx.moveTo(W / 2, H / 2 - 12); ctx.lineTo(W / 2, H / 2 - 4); ctx.moveTo(W / 2, H / 2 + 4); ctx.lineTo(W / 2, H / 2 + 12); ctx.stroke();
     // health
     panel(20, H - 76, 280, 56, { stroke: this.hp > 35 ? '#6ef3ff' : '#ff4040' });
-    text('HEALTH', 36, H - 68, { size: 16, color: '#6ef3ff' });
+    text('HEALTH', 36, H - 68, { max: 240, size: 16, color: '#6ef3ff' });
     ctx.fillStyle = '#112'; ctx.fillRect(36, H - 46, 248, 16);
     ctx.fillStyle = this.hp > 35 ? '#4fe36b' : '#ff4040'; ctx.fillRect(36, H - 46, 248 * this.hp / 100, 16);
-    if (this.hasKey) { ctx.fillStyle = '#2a7bff'; ctx.fillRect(316, H - 60, 34, 24); text('KEY', 333, H - 56, { size: 12, align: 'center', shadow: false }); }
-    if (this.hasEngine) { ctx.fillStyle = '#6ef3ff'; ctx.fillRect(360, H - 60, 34, 24); text('ENG', 377, H - 56, { size: 12, align: 'center', color: '#000', shadow: false }); }
+    if (this.hasKey) { ctx.fillStyle = '#2a7bff'; ctx.fillRect(316, H - 60, 34, 24); text('KEY', 333, H - 56, { max: 30, size: 12, align: 'center', shadow: false }); }
+    if (this.hasEngine) { ctx.fillStyle = '#6ef3ff'; ctx.fillRect(360, H - 60, 34, 24); text('ENG', 377, H - 56, { max: 30, size: 12, align: 'center', color: '#000', shadow: false }); }
     // objective
     panel(W - 420, 16, 404, 50, { stroke: '#ffd04a' });
-    text('▸ ' + this.objective, W - 404, 30, { size: 19, color: '#ffe9a8' });
+    text('▸ ' + this.objective, W - 404, 30, { max: 372, size: 19, color: '#ffe9a8' });
     // boss bar
     if (this.boss && !['sleep'].includes(this.boss.state) && this.flags.arena) {
       text('DUNE COLOSSUS', W / 2, 74, { size: 20, align: 'center', color: '#ffb347' });
@@ -655,7 +655,7 @@ class Dungeon {
       const pad = Input.lastDevice === 'pad';
       const lines = pad ? ['Left stick: move', 'Right stick: turn', 'RT: fire   A: use'] : ['WASD: move', 'Mouse or arrows: turn', 'Click: fire   E: use'];
       panel(W - 300, H - 150, 280, 130, { stroke: '#ffd04a' });
-      lines.forEach((l, i) => text(l, W - 282, H - 136 + i * 36, { size: 21, color: '#ffe9a8' }));
+      lines.forEach((l, i) => text(l, W - 282, H - 136 + i * 36, { max: 250, size: 21, color: '#ffe9a8' }));
       ctx.globalAlpha = 1;
     }
     if (this.hurt > 0) { ctx.fillStyle = `rgba(255,0,0,${this.hurt * 0.35})`; ctx.fillRect(0, 0, W, H); }

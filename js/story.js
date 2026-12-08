@@ -26,7 +26,7 @@ class Menu {
       const yy = y + k * 62, sel = k === this.i;
       it._box = [x - w / 2, yy, w, 52];
       panel(x - w / 2, yy, w, 52, { stroke: sel ? '#ffd04a' : '#5a2025', fill: sel ? 'rgba(80,10,16,0.9)' : 'rgba(10,10,18,0.8)' });
-      text(it.label, x, yy + 12, { size: 28, align: 'center', color: sel ? '#fff' : '#bbb' });
+      text(it.label, x, yy + 12, { max: w - 30, size: 28, align: 'center', color: sel ? '#fff' : '#bbb' });
     });
   }
 }
@@ -51,7 +51,7 @@ SCENES.title = () => {
     text('RETURN TO EARTH', W / 2 + 140, 104, { size: 30, align: 'center', color: '#ffffff' });
     text('Quest 1: The Broken Cog', W / 2 + 140, 146, { size: 22, align: 'center', color: '#ffd9a0' });
     s.menu.draw(W / 2 + 140, 190);
-    text('Plays with keyboard + mouse or a controller.  Full screen: F11', W / 2, H - 34, { size: 18, align: 'center', color: '#8899aa' });
+    text('Plays with keyboard + mouse or a controller.  Full screen: F11', W / 2, H - 34, { max: W - 60, size: 18, align: 'center', color: '#8899aa' });
   };
   return s;
 };
@@ -64,8 +64,8 @@ SCENES.controls = () => {
     text('CONTROLS', W / 2, 30, { size: 44, align: 'center', color: '#ff3b3b' });
     const col = (x, title, rows) => {
       panel(x, 100, 420, 360, { stroke: '#ffd04a' });
-      text(title, x + 20, 116, { size: 26, color: '#ffd04a' });
-      rows.forEach(([a, b], i) => { text(a, x + 20, 160 + i * 40, { size: 21, color: '#6ef3ff' }); text(b, x + 400, 160 + i * 40, { size: 21, align: 'right', weight: 'normal' }); });
+      text(title, x + 20, 116, { max: 380, size: 26, color: '#ffd04a' });
+      rows.forEach(([a, b], i) => { text(a, x + 20, 160 + i * 40, { max: 170, size: 21, color: '#6ef3ff' }); text(b, x + 400, 160 + i * 40, { max: 200, size: 21, align: 'right', weight: 'normal' }); });
     };
     col(50, 'Keyboard + Mouse', [['WASD', 'move / steer'], ['Mouse', 'look / aim'], ['Click or Space', 'fire'], ['E or Enter', 'use / talk'], ['Shift', 'barrel roll'], ['T', 'transform'], ['Esc', 'pause menu']]);
     col(490, 'Controller', [['Left stick', 'move / steer'], ['Right stick', 'look / aim'], ['RT', 'fire'], ['A', 'use / talk'], ['LB', 'barrel roll'], ['Y', 'transform'], ['Menu', 'pause menu']]);
@@ -147,8 +147,9 @@ SCENES.wake = () => {
     if (s.showArtemis) drawArtemis(W - 270, H - 270, 1.15, t, 1 - s.dark * 0.8);
     if (s.msg) {
       const blink = (t * 2 % 1) < 0.6;
-      panel(W - 330, 30, 300, 60, { stroke: '#6ef3ff' });
-      text(blink ? '✉ FAMILY BAND: NEW MESSAGE' : '', W - 315, 48, { size: 20, color: '#6ef3ff' });
+      const msg = '✉ FAMILY BAND: NEW MESSAGE', mw = Math.min(W - 120, textWidth(msg, 20) + 40);
+      panel(W - mw - 40, 34, mw, 56, { stroke: '#6ef3ff' });
+      if (blink) text(msg, W - mw - 20, 50, { size: 20, color: '#6ef3ff', max: mw - 40 });
     }
     // waking: dark with the blinking warning light
     if (s.dark > 0) {
@@ -268,21 +269,21 @@ SCENES.puzzle = () => {
       const lines = pad
         ? ['Fix the scrambled picture.', 'D-pad: move', 'A: pick a piece, then', 'A on another piece to swap.']
         : ['Fix the scrambled picture.', 'Click a piece, then click', 'another piece to swap them.', '(or arrows + Enter)'];
-      lines.forEach((l, i) => text(l, 492, 130 + i * 40, { size: 24, color: i ? '#fff' : '#6ef3ff', weight: i ? 'normal' : 'bold' }));
+      lines.forEach((l, i) => text(l, 492, 130 + i * 40, { max: 410, size: 24, color: i ? '#fff' : '#6ef3ff', weight: i ? 'normal' : 'bold' }));
     } else {
       text('What does it mean?', 470, 150, { size: 28, color: '#ffd04a' });
       s.options.forEach((o, i) => {
         const by = 200 + i * 80, sel = i === s.opt && s.phase === 'meaning';
         const right = s.phase === 'done' && o === PUZZLES[s.k].meaning;
         panel(470, by, 450, 64, { stroke: right ? '#7cff7c' : sel ? '#ffd04a' : (i === s.wrong ? '#803030' : '#335'), fill: right ? 'rgba(20,80,20,0.9)' : sel ? 'rgba(60,40,0,0.9)' : 'rgba(8,12,24,0.88)' });
-        text(o, 490, by + 18, { size: 24, color: s.phase === 'done' && !right ? '#667' : '#fff', weight: 'normal' });
+        text(o, 490, by + 18, { max: 410, size: 24, color: s.phase === 'done' && !right ? '#667' : '#fff', weight: 'normal' });
       });
     }
     // Artemis talking
     drawArtemis(56, H - 60, 0.75, t);
-    panel(110, H - 92, W - 140, 74, { stroke: '#6ef3ff' });
-    text('ARTEMIS', 130, H - 84, { size: 18, color: '#6ef3ff' });
-    wrapLines(s.artemis, W - 190, 22, 'normal').slice(0, 2).forEach((l, i) => text(l, 130, H - 62 + i * 24, { size: 22, weight: 'normal' }));
+    panel(110, H - 104, W - 140, 90, { stroke: '#6ef3ff' });
+    text('ARTEMIS', 130, H - 96, { size: 18, color: '#6ef3ff' });
+    { const f = fitWrap(s.artemis, W - 190, 22, 2); f.lines.slice(0, 2).forEach((l, i) => text(l, 130, H - 72 + i * (f.size + 4), { size: f.size, weight: 'normal', max: W - 170 })); }
     if (s.phase === 'done' && (t * 2 % 1) < 0.6) text('▶ ' + Input.btn('confirm'), W - 50, H - 46, { size: 20, color: '#ffd04a', align: 'right' });
   };
   return s;
@@ -291,8 +292,8 @@ SCENES.puzzle = () => {
 // ---------- THE DEADLINE ----------
 function drawDays(x, y, days, label = 'PRISON SHIP REACHES SECULARIS 7 IN') {
   panel(x, y, 420, 96, { stroke: '#6ef3ff' });
-  text(label, x + 210, y + 12, { size: 17, align: 'center', color: '#6ef3ff' });
-  text(days + (days === 1 ? ' DAY' : ' DAYS'), x + 210, y + 40, { size: 40, align: 'center', color: '#fff' });
+  text(label, x + 210, y + 12, { max: 390, size: 17, align: 'center', color: '#6ef3ff' });
+  text(days + (days === 1 ? ' DAY' : ' DAYS'), x + 210, y + 40, { max: 390, size: 40, align: 'center', color: '#fff' });
 }
 SCENES.deadline = () => {
   const s = { t: 0, calc: -1, result: false };
@@ -351,11 +352,11 @@ SCENES.deadline = () => {
     if (s.card != null) {
       ctx.fillStyle = `rgba(0,0,0,${Math.min(0.75, s.card)})`; ctx.fillRect(0, 0, W, H);
       panel(160, 120, W - 320, 280, { stroke: '#ffd04a' });
-      text('NEW QUEST', W / 2, 142, { size: 22, align: 'center', color: '#ffd04a' });
-      text('QUEST 1: THE BROKEN COG', W / 2, 176, { size: 40, align: 'center' });
-      text('Find the prototype engine on Ferrox', W / 2, 236, { size: 26, align: 'center', color: '#ffd9a0', weight: 'normal' });
-      text('and fix the Red Comet\'s transformation cog.', W / 2, 270, { size: 26, align: 'center', color: '#ffd9a0', weight: 'normal' });
-      text('Days only pass when you finish a story quest.', W / 2, 320, { size: 20, align: 'center', color: '#8fb', weight: 'normal' });
+      text('NEW QUEST', W / 2, 142, { max: W - 380, size: 22, align: 'center', color: '#ffd04a' });
+      text('QUEST 1: THE BROKEN COG', W / 2, 176, { max: W - 380, size: 40, align: 'center' });
+      text('Find the prototype engine on Ferrox', W / 2, 236, { max: W - 380, size: 26, align: 'center', color: '#ffd9a0', weight: 'normal' });
+      text('and fix the Red Comet\'s transformation cog.', W / 2, 270, { max: W - 380, size: 26, align: 'center', color: '#ffd9a0', weight: 'normal' });
+      text('Days only pass when you finish a story quest.', W / 2, 320, { max: W - 380, size: 20, align: 'center', color: '#8fb', weight: 'normal' });
       if ((t * 2 % 1) < 0.6) text('▶ ' + Input.btn('confirm'), W / 2, 356, { size: 22, align: 'center', color: '#ffd04a' });
     } else s.dlg.draw();
   };
@@ -499,7 +500,7 @@ SCENES.ending = () => {
     // cog fitting bar
     if (s.step === 'fit') {
       panel(W - 360, 160, 320, 100, { stroke: '#ffd04a' });
-      text('FITTING ENGINE', W - 340, 174, { size: 20, color: '#ffd04a' });
+      text('FITTING ENGINE', W - 340, 174, { max: 280, size: 20, color: '#ffd04a' });
       ctx.fillStyle = '#222'; ctx.fillRect(W - 340, 210, 280, 24);
       ctx.fillStyle = '#ffd04a'; ctx.fillRect(W - 340, 210, 280 * s.fit, 24);
       // spinning cog
@@ -511,14 +512,14 @@ SCENES.ending = () => {
     }
     if (s.step === 'ready' && s.wingTarget === 1) {
       panel(W - 360, 180, 320, 90, { stroke: '#6ef3ff' });
-      text('JUMP DRIVE', W - 340, 192, { size: 20, color: '#6ef3ff' });
+      text('JUMP DRIVE', W - 340, 192, { max: 280, size: 20, color: '#6ef3ff' });
       ctx.fillStyle = '#123'; ctx.fillRect(W - 340, 226, 280, 24);
       ctx.fillStyle = '#6ef3ff'; ctx.fillRect(W - 340, 226, 280 * Math.min(1, s.hold / 1.2), 24);
     }
     drawArtemis(90, H - 40, 0.55, t);
-    panel(140, H - 100, W - 170, 82, { stroke: '#6ef3ff' });
-    text('ARTEMIS', 160, H - 92, { size: 18, color: '#6ef3ff' });
-    wrapLines(s.say, W - 220, 22, 'normal').slice(0, 2).forEach((l, i) => text(l, 160, H - 68 + i * 26, { size: 22, weight: 'normal' }));
+    panel(140, H - 112, W - 170, 96, { stroke: '#6ef3ff' });
+    text('ARTEMIS', 160, H - 104, { size: 18, color: '#6ef3ff' });
+    { const f = fitWrap(s.say, W - 220, 22, 2); f.lines.slice(0, 2).forEach((l, i) => text(l, 160, H - 80 + i * (f.size + 6), { size: f.size, weight: 'normal', max: W - 200 })); }
   };
   return s;
 };
@@ -538,11 +539,11 @@ SCENES.complete = () => {
     text('The Red Comet can transform and jump again.', W / 2, 124, { size: 26, align: 'center', weight: 'normal' });
     panel(W / 2 - 220, 170, 440, 70, { stroke: '#ffd04a' });
     const dayShown = t < 1.2 ? 1 : 3;
-    text(`DAY ${dayShown}`, W / 2, 186, { size: 36, align: 'center' });
+    text(`DAY ${dayShown}`, W / 2, 186, { max: 400, size: 36, align: 'center' });
     drawDays(W / 2 - 210, 260, t < 1.2 ? 9 : 7);
-    text('NEXT: QUEST 2, RESCUE ON THE PRISON SHIP', W / 2, 380, { size: 26, align: 'center', color: '#ff6a6a' });
+    text('NEXT: QUEST 2, RESCUE ON THE PRISON SHIP', W / 2, 380, { max: W - 60, size: 26, align: 'center', color: '#ff6a6a' });
     text('(coming in the next build)', W / 2, 414, { size: 22, align: 'center', color: '#aaa', weight: 'normal' });
-    text('Thanks for playtesting! Tell us what was fun and what to change.', W / 2, 460, { size: 22, align: 'center', color: '#8fb', weight: 'normal' });
+    text('Thanks for playtesting! Tell us what was fun and what to change.', W / 2, 460, { max: W - 60, size: 22, align: 'center', color: '#8fb', weight: 'normal' });
     if (t > 1.5 && (t * 2 % 1) < 0.6) text('▶ ' + Input.btn('confirm'), W / 2, H - 40, { size: 22, align: 'center', color: '#ffd04a' });
   };
   return s;

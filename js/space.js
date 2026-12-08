@@ -238,7 +238,7 @@ class SpaceBattle {
     // HUD
     if (!this.o.hideKills) {
       panel(W - 270, 20, 250, 70, { stroke: '#ff6a6a' });
-      text('DUSTERS', W - 255, 28, { size: 18, color: '#ffb347' });
+      text('DUSTERS', W - 255, 28, { max: 220, size: 18, color: '#ffb347' });
       text(`${Math.min(this.kills, this.o.goalKills)} / ${this.o.goalKills}`, W - 255, 50, { size: 30 });
     }
     if (this.t < 7 && !this.ended) {
@@ -249,7 +249,7 @@ class SpaceBattle {
         ? ['Left stick: steer', 'RT: fire lasers', 'LB: barrel roll (dodge)']
         : ['Mouse or WASD: steer', 'Click or Space: fire lasers', 'Shift: barrel roll (dodge)'];
       panel(20, 170, 330, 130, { stroke: '#ffd04a' });
-      lines.forEach((l, i) => text(l, 38, 184 + i * 36, { size: 22, color: '#ffe9a8' }));
+      lines.forEach((l, i) => text(l, 38, 184 + i * 36, { max: 296, size: 22, color: '#ffe9a8' }));
       ctx.globalAlpha = 1;
     }
     if (this.hurtFlash > 0) { ctx.fillStyle = `rgba(255,30,30,${this.hurtFlash * 0.3})`; ctx.fillRect(0, 0, W, H); }

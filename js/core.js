@@ -242,10 +242,17 @@ function text(str, x, y, o = {}) {
   ctx.textBaseline = o.base || 'top';
   if (o.shadow !== false) {
     ctx.fillStyle = 'rgba(0,0,0,0.85)';
-    ctx.fillText(str, x + 2, y + 2);
+    if (o.max) ctx.fillText(str, x + 2, y + 2, o.max); else ctx.fillText(str, x + 2, y + 2);
   }
   ctx.fillStyle = o.color || '#fff';
-  ctx.fillText(str, x, y);
+  if (o.max) ctx.fillText(str, x, y, o.max); else ctx.fillText(str, x, y);
+}
+function textWidth(str, size, weight = 'bold') { ctx.font = `${weight} ${size}px ${FONT}`; return ctx.measureText(str).width; }
+// wrap text into at most maxLines lines, shrinking the size until it fits
+function fitWrap(str, maxW, size, maxLines, weight = 'normal') {
+  let s = size, lines = wrapLines(str, maxW, s, weight);
+  while (lines.length > maxLines && s > 14) { s -= 1; lines = wrapLines(str, maxW, s, weight); }
+  return { lines, size: s };
 }
 function wrapLines(str, maxW, size, weight = 'bold') {
   ctx.font = `${weight} ${size}px ${FONT}`;
@@ -313,12 +320,14 @@ class Dialogue {
     const x = 40, w = W - 80, h = 150, y = H - h - 20;
     panel(x, y, w, h, { stroke: SPEAKERS[L.who] || '#c3202c' });
     if (L.who) text(L.who, x + 24, y + 14, { size: 24, color: SPEAKERS[L.who] || '#fff' });
+    // size is chosen from the whole line so the text doesn't jump while it types out
+    const fit = fitWrap(L.text, w - 60, 27, 3);
     const shown = L.text.slice(0, Math.floor(this.chars));
-    const lines = wrapLines(shown, w - 60, 27, 'normal');
-    lines.slice(0, 3).forEach((ln, i) => text(ln, x + 24, y + 48 + i * 32, { size: 27, weight: 'normal' }));
+    const lines = wrapLines(shown, w - 60, fit.size, 'normal');
+    lines.slice(0, 3).forEach((ln, i) => text(ln, x + 24, y + 48 + i * (fit.size + 5), { size: fit.size, weight: 'normal', max: w - 48 }));
     if (this.chars >= L.text.length && !L.auto) {
       const blink = (performance.now() / 400 | 0) % 2;
-      if (blink) text('▶ ' + Input.btn('confirm'), x + w - 20, y + h - 34, { size: 20, color: '#ffd04a', align: 'right' });
+      if (blink) text('▶ ' + Input.btn('confirm'), x + w - 20, y + h - 34, { max: 160, size: 20, color: '#ffd04a', align: 'right' });
     }
   }
 }
@@ -337,7 +346,7 @@ class Comms {
     const lines = wrapLines(c.text, 560, 22, 'normal');
     const h = 44 + lines.length * 26;
     panel(20, 20, 600, h, { stroke: SPEAKERS[c.who] || '#9fd0ff', fill: 'rgba(5,10,20,0.8)' });
-    text('◉ ' + c.who, 36, 28, { size: 20, color: SPEAKERS[c.who] || '#9fd0ff' });
+    text('◉ ' + c.who, 36, 28, { max: 560, size: 20, color: SPEAKERS[c.who] || '#9fd0ff' });
     lines.forEach((l, i) => text(l, 36, 56 + i * 26, { size: 22, weight: 'normal' }));
   }
 }
