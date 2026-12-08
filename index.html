@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Space Exiles: Return To Earth</title>
+<meta name="claude:search" content="Space Exiles: Return To Earth is a browser space adventure game played from a starfighter cockpit and in first person. The player fights alien fighters in space, decodes a picture puzzle message, explores an abandoned testing site, defeats a sand monster boss, and repairs a transforming ship. Retro semi-pixel shooter style with keyboard, mouse or controller support.">
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;}
+  body{display:flex;align-items:center;justify-content:center;}
+  canvas{display:block;background:#000;outline:none;}
+</style>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Space Exiles">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+</head>
+<body>
+<canvas id="game" tabindex="0"></canvas>
+<script src="js/core.js"></script>
+<script src="js/art.js"></script>
+<script src="js/space.js"></script>
+<script src="js/story.js"></script>
+<script src="js/dungeon.js"></script>
+<script src="js/main.js"></script>
+<script>
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('sw.js').catch(function () {});
+}
+</script>
+</body>
+</html>
