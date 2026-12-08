@@ -1,6 +1,7 @@
 'use strict';
 // ============================================================
-//  FIRST-PERSON DUNGEON: the abandoned testing site on Ferrox
+//  FIRST-PERSON DUNGEON: the abandoned navy repair base on Ferrox
+//  (dug into old mine tunnels during the first Moon War)
 //  (a ray-cast 3D view, drawn at low resolution for a
 //   chunky pixel look, then scaled up cleanly)
 // ============================================================
@@ -130,12 +131,13 @@ function buildSprites() {
       g.fillRect(w / 2 + Math.cos(a) * r * 1.3, h * 0.6 + Math.sin(a) * r * 0.8, 2, 2);
     }
   }));
-  SPR.mimic = texFrom((g, w, h) => { // a "scientist"... who is not what they seem
+  SPR.mimic = texFrom((g, w, h) => { // a "navy mechanic"... who is not what they seem
     const cx = w / 2;
     g.fillStyle = '#333'; g.fillRect(cx - 8, h * 0.72, 6, h * 0.28); g.fillRect(cx + 2, h * 0.72, 6, h * 0.28);
-    g.fillStyle = '#eee'; g.beginPath(); g.moveTo(cx - 13, h * 0.3); g.lineTo(cx + 13, h * 0.3); g.lineTo(cx + 15, h * 0.78); g.lineTo(cx - 15, h * 0.78); g.fill();
-    g.fillStyle = '#7a9cc6'; g.fillRect(cx - 4, h * 0.3, 8, h * 0.3);
-    g.fillStyle = '#eee'; g.fillRect(cx - 19, h * 0.32, 6, h * 0.3); g.fillRect(cx + 13, h * 0.32, 6, h * 0.3);
+    g.fillStyle = '#2a3f6e'; g.beginPath(); g.moveTo(cx - 13, h * 0.3); g.lineTo(cx + 13, h * 0.3); g.lineTo(cx + 15, h * 0.78); g.lineTo(cx - 15, h * 0.78); g.fill();
+    g.fillStyle = '#d2202c'; g.fillRect(cx - 13, h * 0.5, 26, 3);
+    g.fillStyle = '#2a3f6e'; g.fillRect(cx - 19, h * 0.32, 6, h * 0.3); g.fillRect(cx + 13, h * 0.32, 6, h * 0.3);
+    g.fillStyle = '#888'; g.fillRect(cx + 18, h * 0.58, 3, 10);
     g.fillStyle = '#e9b993'; g.beginPath(); g.ellipse(cx, h * 0.2, 9, 11, 0, 0, 7); g.fill();
     g.fillStyle = '#6b4a2a'; g.beginPath(); g.ellipse(cx, h * 0.12, 10, 6, 0, 0, 7); g.fill();
     g.strokeStyle = '#222'; g.lineWidth = 1; g.strokeRect(cx - 7, h * 0.19, 5, 4); g.strokeRect(cx + 2, h * 0.19, 5, 4);
@@ -175,12 +177,14 @@ function buildSprites() {
     g.fillStyle = '#2a7bff'; g.fillRect(20, 44, 24, 16); g.fillStyle = '#fff'; g.fillRect(23, 47, 8, 6); g.fillStyle = '#ffd04a'; g.fillRect(34, 47, 7, 3);
     g.fillStyle = 'rgba(80,160,255,0.4)'; g.beginPath(); g.arc(32, 52, 16, 0, 7); g.fill();
   });
-  SPR.engine = texFrom((g, w, h) => {
-    g.fillStyle = 'rgba(110,243,255,0.25)'; g.beginPath(); g.arc(32, 40, 24, 0, 7); g.fill();
-    g.fillStyle = '#556'; g.fillRect(14, 56, 36, 8);
-    g.fillStyle = '#9aa'; g.fillRect(20, 24, 24, 32);
-    g.fillStyle = '#6ef3ff'; for (let i = 0; i < 4; i++) g.fillRect(18, 27 + i * 8, 28, 3);
-    g.fillStyle = '#d2202c'; g.fillRect(28, 18, 8, 6);
+  SPR.engine = texFrom((g, w, h) => { // spare transformation cog on an open navy crate
+    g.fillStyle = 'rgba(110,243,255,0.22)'; g.beginPath(); g.arc(32, 36, 26, 0, 7); g.fill();
+    g.fillStyle = '#4a3a22'; g.fillRect(12, 52, 40, 12); g.fillStyle = '#2a3f6e'; g.fillRect(12, 52, 40, 3);
+    g.save(); g.translate(32, 34); g.fillStyle = '#b8c2cc';
+    for (let i = 0; i < 10; i++) { g.rotate(Math.PI / 5); g.fillRect(-3, -17, 6, 6); }
+    g.beginPath(); g.arc(0, 0, 13, 0, 7); g.fill();
+    g.fillStyle = '#d2202c'; g.beginPath(); g.arc(0, 0, 5, 0, 7); g.fill();
+    g.restore();
   });
   SPR.bolt = texFrom((g, w, h) => {
     const gr = g.createRadialGradient(32, 32, 1, 32, 32, 12); gr.addColorStop(0, '#fff'); gr.addColorStop(0.4, '#ffa23a'); gr.addColorStop(1, 'rgba(255,120,30,0)');
@@ -244,7 +248,7 @@ class Dungeon {
     this.check = { x: this.px, y: this.py, a: this.pa };
     this.t = 0; this.fireCd = 0; this.muzzle = 0; this.bob = 0; this.hurt = 0; this.dead = 0;
     this.msg = null; this.msgT = 0; this.flags = {};
-    this.objective = 'Find the prototype engine';
+    this.objective = 'Find a spare transformation cog';
     this.boss = this.ents.find(e => e.kind === 'boss');
     this.comms = [];
   }
@@ -260,7 +264,7 @@ class Dungeon {
   enter() {
     Input.wantLock = true; Sfx.startHum(36, 0.04);
     ARTEMIS_MOOD = 'holo';
-    this.say("The engine is somewhere deep in this site. Look for a way down. Doors open when you walk into them.", 6);
+    this.say("The spare parts store should be deep in the base, past the old repair bay. Doors open when you walk into them.", 6);
   }
   exit() { releaseLock(); Sfx.stopHum(); }
 
@@ -282,7 +286,7 @@ class Dungeon {
     if (c === 'B' && (!this.flags.sealMsg || !auto)) { this.flags.sealMsg = true; this.say("A vault door. It won't open while that thing is guarding it.", 4); }
     if (c === 'E') {
       if (this.hasEngine) { this.finish(); return true; }
-      if (!auto) this.say('The emergency lift. No point leaving without the engine!', 4);
+      if (!auto) this.say('The emergency lift. No point leaving without the cog!', 4);
     }
     return false;
   }
@@ -356,10 +360,10 @@ class Dungeon {
       if (e.kind === 'engine') {
         e.gone = true; this.hasEngine = true; Sfx.good(); this.check = { x: this.px, y: this.py, a: this.pa };
         this.objective = 'Take the lift back up to the ship';
-        this.say('The prototype engine! Lighter than I expected. The emergency lift is right behind it. Let\'s go home... well, to the ship.', 7, 'solid');
+        this.say('A spare transformation cog, still in its navy crate! The emergency lift is right behind it. Let\'s get back to the ship.', 7, 'solid');
       }
     }
-    if (this.hasKey && !this.flags.keyObj && this.objective === 'Find the prototype engine') this.flags.keyObj = true;
+    if (this.hasKey && !this.flags.keyObj && this.objective === 'Find a spare transformation cog') this.flags.keyObj = true;
 
     // ---- enemies ----
     for (const e of this.ents) {
@@ -369,7 +373,7 @@ class Dungeon {
       if (e.state === 'dying') { e.dt = (e.dt || 0) + dt; if (e.dt > 0.9) e.gone = true; continue; }
       if (e.kind === 'mimic' && e.state === 'disguised') {
         if (d < 3.2 && this.los(e.x, e.y, this.px, this.py)) {
-          if (!e.spoke) { e.spoke = true; this.say('"Help... please... come closer..."  Hmm. A survivor, out here? Something feels off.', 4.5); }
+          if (!e.spoke) { e.spoke = true; this.say('"Help... please... come closer..."  Hmm. A mechanic, still down here after twenty years? Something feels off.', 4.5); }
           if (d < 1.9) this.unmask(e);
         }
         continue;
@@ -408,7 +412,7 @@ class Dungeon {
 
   unmask(e) {
     e.state = 'morph'; e.mt = 0; e.hp = 3;
-    Sfx.sand(); this.say("That's no scientist! It's a Grainwraith wearing a human face!", 5, 'glitch');
+    Sfx.sand(); this.say("That's no mechanic! It's a Grainwraith wearing a human face!", 5, 'glitch');
   }
   shoot(e, spread, speed, dmg) {
     const a = Math.atan2(this.py - e.y, this.px - e.x) + spread;
@@ -446,9 +450,9 @@ class Dungeon {
         this.boss = null;
         for (let y = 0; y < this.mh; y++) for (let x = 0; x < this.mw; x++) if (this.map[y][x] === 'B') this.map[y][x] = '.';
         for (const o of this.ents) if (o.kind === 'wraith' && o.hp > 0 && o.y > 10) { o.state = 'dying'; o.dt = 0; }
-        this.objective = 'Grab the prototype engine in the vault';
+        this.objective = 'Grab the spare cog from the parts vault';
         this.check = { x: 16.5, y: 16.5, a: Math.PI / 2 };
-        this.say('It\'s crumbling! The vault door is opening. The engine has to be in there!', 6, 'solid');
+        this.say('It\'s crumbling! The parts vault is opening. The cog has to be in there!', 6, 'solid');
         return;
       }
       if ([18, 12, 6].includes(e.hp)) { // scatter into a sandstorm and reform elsewhere
@@ -631,7 +635,7 @@ class Dungeon {
     ctx.fillStyle = '#112'; ctx.fillRect(36, H - 46, 248, 16);
     ctx.fillStyle = this.hp > 35 ? '#4fe36b' : '#ff4040'; ctx.fillRect(36, H - 46, 248 * this.hp / 100, 16);
     if (this.hasKey) { ctx.fillStyle = '#2a7bff'; ctx.fillRect(316, H - 60, 34, 24); text('KEY', 333, H - 56, { max: 30, size: 12, align: 'center', shadow: false }); }
-    if (this.hasEngine) { ctx.fillStyle = '#6ef3ff'; ctx.fillRect(360, H - 60, 34, 24); text('ENG', 377, H - 56, { max: 30, size: 12, align: 'center', color: '#000', shadow: false }); }
+    if (this.hasEngine) { ctx.fillStyle = '#6ef3ff'; ctx.fillRect(360, H - 60, 34, 24); text('COG', 377, H - 56, { max: 30, size: 12, align: 'center', color: '#000', shadow: false }); }
     // objective
     panel(W - 420, 16, 404, 50, { stroke: '#ffd04a' });
     text('▸ ' + this.objective, W - 404, 30, { max: 372, size: 19, color: '#ffe9a8' });

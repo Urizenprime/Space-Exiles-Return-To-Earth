@@ -306,8 +306,9 @@ SCENES.deadline = () => {
     { who: 'ARTEMIS', mood: 'holo', text: "Once they land, they'll be locked away under the ice. We have to catch that ship before it gets there." },
     { who: 'ASH', text: 'Then we jump after them. Right now.' },
     { who: 'ARTEMIS', text: "With a jammed cog? We can't switch to travel mode, so no jump drive. Without it we'd get there in about four months." },
-    { who: 'ARTEMIS', text: "But there's an abandoned weapons testing site on Ferrox, an old mining planet close by. They built a prototype engine there. Strong enough to drive the cog." },
-    { who: 'ASH', text: "Then that's where we're going. Hang on, kids. I'm coming." },
+    { who: 'ASH', text: "Wait. Ferrox, the old mining planet near here. The navy dug a repair base into its mine tunnels during the first Moon War. I was stationed there." },
+    { who: 'ARTEMIS', text: "It's been abandoned for twenty years. But navy repair bases always kept spare transformation cogs. If one is still down there..." },
+    { who: 'ASH', text: "Then we're going to get it. Hang on, kids. I'm coming." },
     { who: 'ARTEMIS', mood: 'solid', text: "Setting course for Ferrox. Don't worry, I won't tell anyone you got a bit teary." },
   ], () => { s.card = 0; Sfx.good(); });
   s.update = dt => {
@@ -354,8 +355,8 @@ SCENES.deadline = () => {
       panel(160, 120, W - 320, 280, { stroke: '#ffd04a' });
       text('NEW QUEST', W / 2, 142, { max: W - 380, size: 22, align: 'center', color: '#ffd04a' });
       text('QUEST 1: THE BROKEN COG', W / 2, 176, { max: W - 380, size: 40, align: 'center' });
-      text('Find the prototype engine on Ferrox', W / 2, 236, { max: W - 380, size: 26, align: 'center', color: '#ffd9a0', weight: 'normal' });
-      text('and fix the Red Comet\'s transformation cog.', W / 2, 270, { max: W - 380, size: 26, align: 'center', color: '#ffd9a0', weight: 'normal' });
+      text('Find a spare cog at the old navy repair base', W / 2, 236, { max: W - 380, size: 26, align: 'center', color: '#ffd9a0', weight: 'normal' });
+      text('on Ferrox, and fix the Red Comet\'s transformation.', W / 2, 270, { max: W - 380, size: 26, align: 'center', color: '#ffd9a0', weight: 'normal' });
       text('Days only pass when you finish a story quest.', W / 2, 320, { max: W - 380, size: 20, align: 'center', color: '#8fb', weight: 'normal' });
       if ((t * 2 % 1) < 0.6) text('▶ ' + Input.btn('confirm'), W / 2, 356, { size: 22, align: 'center', color: '#ffd04a' });
     } else s.dlg.draw();
@@ -383,7 +384,7 @@ SCENES.landing = () => {
   s.update = dt => {
     s.t += dt;
     if (s.t > 5 && !s.dlg) s.dlg = new Dialogue([
-      { who: 'ARTEMIS', text: "Touchdown. The testing site entrance is just ahead. It's been empty for years... supposedly." },
+      { who: 'ARTEMIS', text: "Touchdown. The repair base entrance is just ahead. Nobody's been down there since the Moon War... supposedly." },
       { who: 'ARTEMIS', text: "Watch for sand where sand shouldn't be. Grainwraiths can scatter on the wind and pull themselves back together somewhere else." },
       { who: 'ARTEMIS', text: "And they can look human for a little while. If someone seems friendly, be careful. I'll be in your ear the whole time." },
     ], () => Game.go('dungeon'));
@@ -413,13 +414,13 @@ SCENES.landing = () => {
   return s;
 };
 
-// ---------- FLY OUT with the prototype engine ----------
+// ---------- FLY OUT with the spare cog ----------
 SCENES.flyout = () => {
   const s = { t: 0 };
   s.dlg = new Dialogue([
-    { who: 'ARTEMIS', text: "You did it! Prototype engine is aboard. Lifting off before any more sand shows up." },
+    { who: 'ARTEMIS', text: "You did it! The spare cog is aboard. Lifting off before any more sand shows up." },
     { who: 'ASH', text: 'Get us out of here, Artemis.' },
-    { who: 'ARTEMIS', text: 'Already on it. Next stop: a nice quiet spot to fit that engine into the cog.' },
+    { who: 'ARTEMIS', text: 'Already on it. Next stop: a nice quiet spot to fit that cog.' },
   ], () => Game.go('ending'));
   s.update = dt => { s.t += dt; s.dlg.update(dt); };
   s.draw = () => {
@@ -444,7 +445,7 @@ SCENES.ending = () => {
   ARTEMIS_MOOD = 'holo';
   s.enter = () => Sfx.startHum(60, 0.03);
   s.exit = () => Sfx.stopHum();
-  s.say = 'Fitting the prototype engine into the transformation cog...';
+  s.say = 'Swapping the jammed cog for the spare from the repair base...';
   s.update = dt => {
     s.t += dt;
     s.wing += clamp(s.wingTarget - s.wing, -dt / 1.1, dt / 1.1);
@@ -500,7 +501,7 @@ SCENES.ending = () => {
     // cog fitting bar
     if (s.step === 'fit') {
       panel(W - 360, 160, 320, 100, { stroke: '#ffd04a' });
-      text('FITTING ENGINE', W - 340, 174, { max: 280, size: 20, color: '#ffd04a' });
+      text('FITTING NEW COG', W - 340, 174, { max: 280, size: 20, color: '#ffd04a' });
       ctx.fillStyle = '#222'; ctx.fillRect(W - 340, 210, 280, 24);
       ctx.fillStyle = '#ffd04a'; ctx.fillRect(W - 340, 210, 280 * s.fit, 24);
       // spinning cog
