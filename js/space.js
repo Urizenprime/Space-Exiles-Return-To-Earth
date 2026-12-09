@@ -170,9 +170,9 @@ class SpaceBattle {
     if (this.o.planet === 'earth') {
       const p = Cam.project(-150, -900, 1100);
       if (p) drawEarth(p.x, p.y, 1100 * Cam.f / p.z * 0.75, this.o.sand || 0, t);
-    } else if (this.o.planet === 'ferrox') {
+    } else if (this.o.planet === 'moon') {
       const p = Cam.project(250, -300, 1300);
-      if (p) drawPlanet(p.x, p.y, 520 * Cam.f / p.z, '#c27b4a', '#4a2412');
+      if (p) drawMoon(p.x, p.y, 520 * Cam.f / p.z);
     }
     // speed streaks
     ctx.strokeStyle = 'rgba(180,200,255,0.35)'; ctx.lineWidth = 1;

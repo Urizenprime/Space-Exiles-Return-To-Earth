@@ -95,6 +95,20 @@ function drawPlanet(x, y, r, c1, c2, bands = true) {
   ctx.restore();
 }
 
+// Earth's Moon: grey and cratered
+function drawMoon(x, y, r) {
+  ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.clip();
+  const g = ctx.createRadialGradient(x - r * 0.4, y - r * 0.4, r * 0.1, x, y, r);
+  g.addColorStop(0, '#d8d8d4'); g.addColorStop(1, '#5a5a58');
+  ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  ctx.fillStyle = 'rgba(60,60,60,0.35)';
+  [[-0.3, -0.2, 0.25], [0.25, 0.1, 0.18], [0.0, 0.45, 0.14], [-0.5, 0.35, 0.1], [0.45, -0.4, 0.12], [0.1, -0.55, 0.08]].forEach(([a, b, c]) => { ctx.beginPath(); ctx.arc(x + a * r, y + b * r, c * r, 0, 7); ctx.fill(); });
+  const n = ctx.createLinearGradient(x - r, y - r, x + r, y + r);
+  n.addColorStop(0, 'rgba(0,0,0,0)'); n.addColorStop(1, 'rgba(0,0,0,0.85)');
+  ctx.fillStyle = n; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  ctx.restore();
+}
+
 // Grainwraith terraforming machine: tall spire that pours sand
 function drawTerraformer(x, y, s, t) {
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);

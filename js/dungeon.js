@@ -1,7 +1,7 @@
 'use strict';
 // ============================================================
-//  FIRST-PERSON DUNGEON: the abandoned navy repair base on Ferrox
-//  (dug into old mine tunnels during the first Moon War)
+//  FIRST-PERSON DUNGEON: the abandoned navy repair base on the dark side
+//  of the Moon (a rebel base captured in the Moon War)
 //  (a ray-cast 3D view, drawn at low resolution for a
 //   chunky pixel look, then scaled up cleanly)
 // ============================================================
@@ -31,8 +31,8 @@ function buildTextures() {
     g.fillStyle = '#a3222b'; g.fillRect(0, 44, 64, 5);
   });
   TEXTURES['R'] = texFrom((g, w, h) => { // rock
-    noiseFill(g, w, h, '#6b4126', 0.3, 900, 3);
-    g.strokeStyle = 'rgba(30,15,5,0.7)'; g.lineWidth = 1.5;
+    noiseFill(g, w, h, '#64646a', 0.3, 900, 3);
+    g.strokeStyle = 'rgba(20,20,25,0.7)'; g.lineWidth = 1.5;
     g.beginPath(); g.moveTo(5, 10); g.lineTo(20, 22); g.lineTo(18, 40); g.moveTo(40, 0); g.lineTo(45, 18); g.lineTo(60, 25); g.moveTo(30, 50); g.lineTo(50, 60); g.stroke();
   });
   TEXTURES['C'] = texFrom((g, w, h) => { // computer wall
@@ -43,7 +43,7 @@ function buildTextures() {
     g.fillStyle = '#111'; g.fillRect(6, 50, 52, 8);
   });
   TEXTURES['S'] = texFrom((g, w, h) => { // sand-covered rock
-    noiseFill(g, w, h, '#6b4126', 0.3, 600, 3);
+    noiseFill(g, w, h, '#64646a', 0.3, 600, 3);
     g.fillStyle = '#c9a265';
     g.beginPath(); g.moveTo(0, 64); g.lineTo(0, 30); g.quadraticCurveTo(20, 20, 32, 34); g.quadraticCurveTo(48, 18, 64, 28); g.lineTo(64, 64); g.fill();
     for (let i = 0; i < 200; i++) { g.fillStyle = Math.random() < 0.5 ? '#b38c50' : '#dcb878'; g.fillRect(Math.random() * 64, 30 + Math.random() * 34, 1, 1); }
@@ -91,7 +91,7 @@ function buildTextures() {
     g.fillStyle = '#121417'; g.fillRect(0, 30, 64, 4); g.fillRect(30, 0, 4, 64);
     g.fillStyle = '#ffe8a8'; g.fillRect(8, 8, 14, 4);
   });
-  TEXTURES.ceilRock = texFrom((g, w, h) => noiseFill(g, w, h, '#3a2416', 0.3, 700, 3));
+  TEXTURES.ceilRock = texFrom((g, w, h) => noiseFill(g, w, h, '#36363a', 0.3, 700, 3));
 }
 
 // ---------- sprites (made with code) ----------
@@ -373,7 +373,7 @@ class Dungeon {
       if (e.state === 'dying') { e.dt = (e.dt || 0) + dt; if (e.dt > 0.9) e.gone = true; continue; }
       if (e.kind === 'mimic' && e.state === 'disguised') {
         if (d < 3.2 && this.los(e.x, e.y, this.px, this.py)) {
-          if (!e.spoke) { e.spoke = true; this.say('"Help... please... come closer..."  Hmm. A mechanic, still down here after twenty years? Something feels off.', 4.5); }
+          if (!e.spoke) { e.spoke = true; this.say('"Help... please... come closer..."  Hmm. A mechanic, still down here after all these years? Something feels off.', 4.5); }
           if (d < 1.9) this.unmask(e);
         }
         continue;

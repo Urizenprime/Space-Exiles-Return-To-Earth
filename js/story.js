@@ -477,10 +477,10 @@ SCENES.deadline = () => {
     { who: 'ARTEMIS', mood: 'holo', text: "Once they land, they'll be locked away under the ice. We have to catch that ship before it gets there." },
     { who: 'ASH', text: 'Then we jump after them. Right now.' },
     { who: 'ARTEMIS', text: "With a jammed cog? We can't switch to travel mode, so no jump drive. Without it we'd get there in about four months." },
-    { who: 'ASH', text: "Wait. Ferrox, the old mining planet near here. The navy dug a repair base into its mine tunnels during the first Moon War. I was stationed there." },
-    { who: 'ARTEMIS', text: "It's been abandoned for twenty years. But navy repair bases always kept spare transformation cogs. If one is still down there..." },
+    { who: 'ASH', text: "Wait. The Moon. After the Moon War, the navy took over the rebels' old bases on the dark side and turned one into a repair base. I was stationed there." },
+    { who: 'ARTEMIS', text: "It's been abandoned for years, but it's close enough to limp to, even like this. And navy repair bases always kept spare transformation cogs." },
     { who: 'ASH', text: "Then we're going to get it. Hang on, kids. I'm coming." },
-    { who: 'ARTEMIS', mood: 'solid', text: "Setting course for Ferrox. Don't worry, I won't tell anyone you got a bit teary." },
+    { who: 'ARTEMIS', mood: 'solid', text: "Setting course for the dark side of the Moon. Don't worry, I won't tell anyone you got a bit teary." },
   ], () => { s.card = 0; Sfx.good(); });
   s.update = dt => {
     s.t += dt;
@@ -499,7 +499,7 @@ SCENES.deadline = () => {
     ctx.strokeStyle = 'rgba(110,243,255,0.1)';
     for (let x = 0; x < W; x += 48) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
     for (let y = 0; y < H; y += 48) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-    const E = { x: 180, y: 220 }, S7 = { x: 800, y: 120 }, US = { x: 260, y: 300 }, F = { x: 330, y: 340 };
+    const E = { x: 180, y: 220 }, S7 = { x: 800, y: 120 }, US = { x: 260, y: 300 }, F = { x: 250, y: 170 };
     drawEarth(E.x, E.y, 34, 0.5, t); text('EARTH', E.x, E.y + 42, { size: 16, align: 'center', color: '#9fd0ff' });
     drawPlanet(S7.x, S7.y, 30, '#e8f6ff', '#5a8ab0'); text('SECULARIS 7', S7.x, S7.y + 38, { size: 16, align: 'center', color: '#bfe8ff' });
     ctx.fillStyle = '#ff3b3b'; ctx.beginPath(); ctx.arc(US.x, US.y, 7, 0, 7); ctx.fill(); text('RED COMET', US.x - 10, US.y + 10, { size: 14, align: 'right', color: '#ff6a6a' });
@@ -517,17 +517,17 @@ SCENES.deadline = () => {
       }
     }
     if (s.dlg.i >= 7 || s.card != null) {
-      drawPlanet(F.x, F.y, 18, '#c27b4a', '#4a2412'); text('FERROX', F.x, F.y + 24, { size: 14, align: 'center', color: '#e0a070' });
+      drawMoon(F.x, F.y, 12); text('MOON', F.x - 18, F.y - 8, { size: 14, align: 'right', color: '#d8d8d4' });
     }
-    if (s.result) drawDays(W - 460, 230, 9);
+    if (s.result) drawDays(W - 570, 230, 9);
     drawArtemis(W - 120, 220, 0.6, t);
     if (s.card != null) {
       ctx.fillStyle = `rgba(0,0,0,${Math.min(0.75, s.card)})`; ctx.fillRect(0, 0, W, H);
       panel(160, 120, W - 320, 280, { stroke: '#ffd04a' });
       text('NEW QUEST', W / 2, 142, { max: W - 380, size: 22, align: 'center', color: '#ffd04a' });
       text('QUEST 1: THE BROKEN COG', W / 2, 176, { max: W - 380, size: 40, align: 'center' });
-      text('Find a spare cog at the old navy repair base', W / 2, 236, { max: W - 380, size: 26, align: 'center', color: '#ffd9a0', weight: 'normal' });
-      text('on Ferrox, and fix the Red Comet\'s transformation.', W / 2, 270, { max: W - 380, size: 26, align: 'center', color: '#ffd9a0', weight: 'normal' });
+      text('Find a spare cog at the old navy base', W / 2, 236, { max: W - 380, size: 26, align: 'center', color: '#ffd9a0', weight: 'normal' });
+      text('on the dark side of the Moon, and fix the Red Comet.', W / 2, 270, { max: W - 380, size: 26, align: 'center', color: '#ffd9a0', weight: 'normal' });
       text('Days only pass when you finish a story quest.', W / 2, 320, { max: W - 380, size: 20, align: 'center', color: '#8fb', weight: 'normal' });
       if ((t * 2 % 1) < 0.6) text('▶ ' + Input.btn('confirm'), W / 2, 356, { size: 22, align: 'center', color: '#ffd04a' });
     } else s.dlg.draw();
@@ -535,19 +535,19 @@ SCENES.deadline = () => {
   return s;
 };
 
-// ---------- QUEST 1: space fight above Ferrox ----------
+// ---------- QUEST 1: space fight above the dark side of the Moon ----------
 SCENES.quest1space = () => new SpaceBattle({
-  goalKills: 8, maxEnemies: 3, planet: 'ferrox',
-  title: 'FERROX ORBIT', subtitle: 'Quest 1: The Broken Cog',
+  goalKills: 8, maxEnemies: 3, planet: 'moon',
+  title: 'DARK SIDE OF THE MOON', subtitle: 'Quest 1: The Broken Cog',
   comms: [
-    { t: 1.5, who: 'ARTEMIS', text: "Duster patrol over Ferrox. They've seen us. We're stuck in battle mode anyway, so let's use it." },
+    { t: 1.5, who: 'ARTEMIS', text: "Duster patrol over the Moon. They've seen us. We're stuck in battle mode anyway, so let's use it." },
     { t: 7, who: 'ARTEMIS', text: 'Their shots are slow. Shoot them down, or barrel roll out of the way with ' + Input.btn('boost') + '.' },
     { t: 20, who: 'ARTEMIS', text: 'Keep going! The landing zone is right below them.' },
   ],
   onWin: () => Game.go('landing'),
 });
 
-// ---------- LANDING on Ferrox ----------
+// ---------- LANDING on the dark side of the Moon (no air: black sky, grey dust) ----------
 SCENES.landing = () => {
   const s = { t: 0 };
   s.dlg = null;
@@ -564,22 +564,23 @@ SCENES.landing = () => {
   };
   s.draw = () => {
     const k = Math.min(1, s.t / 5);
-    // sky turns from space to orange dusty atmosphere
-    const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, `rgb(${lerp(2, 120, k) | 0},${lerp(3, 60, k) | 0},${lerp(10, 40, k) | 0})`);
-    g.addColorStop(1, `rgb(${lerp(10, 230, k) | 0},${lerp(10, 140, k) | 0},${lerp(20, 80, k) | 0})`);
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // no air on the Moon: the sky stays black and starry
+    ctx.fillStyle = '#02030a'; ctx.fillRect(0, 0, W, H);
     Cam.yaw = 0; Cam.pitch = 0; Cam.roll = Math.sin(s.t * 3) * 0.02;
-    drawStars(s.t, 1 - k);
-    // ground with mining towers rising up
+    drawStars(s.t);
+    // grey cratered ground rising up, with the old rebel base's domes and towers
     const gy = lerp(H + 200, H - 170, k);
-    ctx.fillStyle = '#6b3a1f'; ctx.fillRect(0, gy, W, H);
-    ctx.fillStyle = '#4a2412';
-    for (let i = 0; i < 8; i++) { const x = 60 + i * 120, hh = 40 + (i * 37 % 60); ctx.fillRect(x, gy - hh * k, 26, hh * k); ctx.fillRect(x - 10, gy - hh * k, 46, 8); }
-    // dust
-    for (let i = 0; i < 40; i++) { ctx.fillStyle = 'rgba(230,170,110,0.15)'; ctx.fillRect((i * 97 + s.t * 300) % W, (i * 53 + s.t * 120 * (i % 3 + 1)) % H, 30, 3); }
+    ctx.fillStyle = '#6e6e6a'; ctx.fillRect(0, gy, W, H);
+    ctx.fillStyle = '#55554f';
+    for (let i = 0; i < 9; i++) { ctx.beginPath(); ctx.ellipse((i * 131) % W, gy + 20 + (i * 37 % 60), 30 + i % 3 * 14, 7, 0, 0, 7); ctx.fill(); }
+    ctx.fillStyle = '#3d4248';
+    for (let i = 0; i < 5; i++) { const x = 120 + i * 180; ctx.beginPath(); ctx.arc(x, gy, 46 * k, Math.PI, 0); ctx.fill(); ctx.fillRect(x + 50, gy - 70 * k, 14, 70 * k); }
+    ctx.fillStyle = (s.t * 2 % 1) < 0.5 ? '#ff3b3b' : '#601010';
+    for (let i = 0; i < 5; i++) ctx.fillRect(120 + i * 180 + 52, gy - 74 * k, 10, 5);
+    // dust kicked up by the thrusters
+    for (let i = 0; i < 30; i++) { ctx.fillStyle = 'rgba(200,200,195,0.12)'; ctx.fillRect((i * 97 + s.t * 200) % W, gy - 20 - (i * 13 % 50) * k, 26, 3); }
     drawCockpit({ t: s.t, shield: 0.8, warning: false });
-    text('LANDING ON FERROX', W / 2, 60, { size: 34, align: 'center' });
+    text('LANDING: DARK SIDE OF THE MOON', W / 2, 60, { size: 34, align: 'center' });
     if (s.dlg) s.dlg.draw();
   };
   return s;
@@ -596,14 +597,13 @@ SCENES.flyout = () => {
   s.update = dt => { s.t += dt; s.dlg.update(dt); };
   s.draw = () => {
     const k = Math.min(1, s.t / 6);
-    const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, `rgb(${lerp(120, 2, k) | 0},${lerp(60, 3, k) | 0},${lerp(40, 10, k) | 0})`);
-    g.addColorStop(1, `rgb(${lerp(230, 10, k) | 0},${lerp(140, 10, k) | 0},${lerp(80, 20, k) | 0})`);
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#02030a'; ctx.fillRect(0, 0, W, H);
     Cam.yaw = 0; Cam.pitch = 0; Cam.roll = 0;
-    drawStars(s.t, k);
+    drawStars(s.t);
     const gy = lerp(H - 170, H + 300, k);
-    ctx.fillStyle = '#6b3a1f'; ctx.fillRect(0, gy, W, H);
+    ctx.fillStyle = '#6e6e6a'; ctx.fillRect(0, gy, W, H);
+    ctx.fillStyle = '#3d4248';
+    for (let i = 0; i < 5; i++) { const x = 120 + i * 180; ctx.beginPath(); ctx.arc(x, gy, 46, Math.PI, 0); ctx.fill(); }
     drawCockpit({ t: s.t, shield: 0.9, transform: 'COG: NEEDS FITTING', transformColor: '#ffd04a' });
     s.dlg.draw();
   };
@@ -664,7 +664,7 @@ SCENES.ending = () => {
       return;
     }
     drawStars(t);
-    drawPlanet(820, 120, 60, '#c27b4a', '#4a2412');
+    drawMoon(820, 120, 60);
     const shake = s.step === 'transforming' ? 3 : 0;
     drawRedComet(W / 2 - 120 + rand(-shake, shake), 270, 1.35, ease(s.wing), t, s.step === 'jump' ? 2 : 0.7 + s.hold);
     // mode label
