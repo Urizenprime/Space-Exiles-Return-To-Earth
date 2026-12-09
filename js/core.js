@@ -284,7 +284,7 @@ function prompt(label, x, y, align = 'right') {
 // ------------------------------------------------------------
 const SPEAKERS = {
   ARTEMIS: '#6ef3ff', ASH: '#ff6a6a', YOU: '#ff6a6a', COMMAND: '#9fd0ff', 'BLUE TWO': '#a8ffb0',
-  AURORA: '#ffd27a', '???': '#cccccc', 'SCIENTIST?': '#e0e0e0',
+  AURORA: '#ffd27a', '???': '#cccccc', 'SCIENTIST?': '#e0e0e0', BIOSCAN: '#ff8080', OVERRIDE: '#ffd04a',
 };
 class Dialogue {
   constructor(lines, onDone) {

@@ -161,8 +161,8 @@ function drawCapital(x, y, size, t, hurt = 0) {
 }
 
 // Red Comet seen from above. wing = 0 battle (forward swept), 1 travel (swept back)
-function drawRedComet(x, y, s, wing = 0, t = 0, engines = 1) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+function drawRedComet(x, y, s, wing = 0, t = 0, engines = 1, rot = 0) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s);
   // engine glow
   if (engines > 0) {
     for (const ex of [-14, 14]) {
