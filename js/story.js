@@ -52,12 +52,14 @@ SCENES.title = () => {
     }];
   };
   s.draw = () => {
-    if (!use3D()) {
+    if (gfxLoading()) { ctx.fillStyle = '#02030a'; ctx.fillRect(0, 0, W, H); }   // black until the 3D ship is ready
+    else if (!use3D()) {
     ctx.fillStyle = '#02030a'; ctx.fillRect(0, 0, W, H);
     drawStars(s.t);
     drawEarth(760, 470, 260, 0.15 + 0.1 * Math.sin(s.t * 0.2), s.t);
     drawRedComet(250, 290 + Math.sin(s.t) * 8, 1.05, 0, s.t, 0.8 + 0.2 * Math.sin(s.t * 20));
     }
+    if (use3D() && GFX.readyAt) { const f = 1 - (performance.now() - GFX.readyAt) / 700; if (f > 0) { ctx.fillStyle = `rgba(2,3,10,${f})`; ctx.fillRect(0, 0, W, H); } }   // fade the 3D in
     text('SPACE EXILES', W / 2 + 140, 30, { size: 68, align: 'center', color: '#ff3b3b' });
     text('RETURN TO EARTH', W / 2 + 140, 104, { size: 30, align: 'center', color: '#ffffff' });
     text('Quest 1: The Broken Cog', W / 2 + 140, 146, { size: 22, align: 'center', color: '#ffd9a0' });

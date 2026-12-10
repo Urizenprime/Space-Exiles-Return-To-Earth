@@ -29,6 +29,8 @@ resize();
 
 // true when the realistic 3D view is running (three.js loaded and WebGL works)
 const use3D = () => !!(window.GFX && GFX.ready);
+// true while the 3D view is still loading (gives up after 6 s, then the 2D backup art shows)
+const gfxLoading = () => !use3D() && !(window.GFX && GFX.error) && performance.now() < 6000;
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const lerp = (a, b, t) => a + (b - a) * t;

@@ -529,7 +529,7 @@ function bakeSteamship() {
     renderer.setSize(64, 36, false);
     let r = cockpitFrame(0.016, { yaw: 0, pitch: 0 }); renderer.render(r.scene, r.camera);
     r = cometFrame(0.016, {}); renderer.render(r.scene, r.camera);
-    G.ready = true;
+    G.ready = true; G.readyAt = performance.now();
     if (window.onGfxReady) window.onGfxReady();
   } catch (e) {
     console.error('3D failed, using 2D art', e);
