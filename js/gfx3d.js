@@ -261,7 +261,7 @@ function setupCockpit() {
   ground = new THREE.Mesh(gg, new THREE.MeshStandardMaterial({ map: gmap, bumpMap: gbump, bumpScale: 4, color: 0x8c8c88, roughness: 1 }));
   ground.visible = false; world.add(ground);
 }
-const EYE_LIFT = 0.14;
+const EYE_LIFT = 0.14, EYE_BACK = 0.12, COCKPIT_FOV = 86;   // Ryan: the first view felt too close, so a wider view from a little further back
 const _F = new THREE.Matrix4().makeScale(-1, 1, 1), _M = new THREE.Matrix4(), _Y = new THREE.Matrix4(), _P = new THREE.Matrix4(), _Z = new THREE.Matrix4();
 // 2D game coordinates (x right, y up, z ahead) -> the 3D cockpit scene (x is mirrored)
 const P3 = (x, y, z) => V(-x, y, z);
@@ -307,7 +307,8 @@ function cockpitFrame(dt, st) {
   if (st.shield != null) { const s = st.shield; cockpit.setShields(s, s, s, s); }
   cockpit.update(Math.max(dt, 1 / 120), st.mode || 0, { yaw: 0, pitch: 0, stickX: st.stickX || 0, stickY: st.stickY || 0 });
   // in the game the pilot sits a little higher than in the Model Lab, so the dash sits lower and more of space shows
-  cockpit.camera.position.y += EYE_LIFT;
+  cockpit.camera.position.y += EYE_LIFT; cockpit.camera.position.z -= EYE_BACK;
+  cockpit.camera.fov = COCKPIT_FOV;
   return { scene: sc, camera: cockpit.camera };
 }
 
@@ -491,7 +492,7 @@ G.project = (x, y, z) => {
   return { x: (v.x + 1) / 2 * gw, y: (1 - v.y) / 2 * 540, z: -d };
 };
 // the focal length in game pixels (540 tall), so 2D drawings line up with the 3D cockpit view
-G.cockpitFocal = () => 270 / Math.tan(THREE.MathUtils.degToRad(cockpit.camera.fov / 2));
+G.cockpitFocal = () => 270 / Math.tan(THREE.MathUtils.degToRad(COCKPIT_FOV / 2));
 
 // Dad's steamship and Artemis's pictures, for the 2D scenes
 function loadImg(src) { return new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; }); }
