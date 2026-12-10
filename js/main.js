@@ -15,7 +15,7 @@ function render3d(sc, dt) {
   const g = use3D() && sc && sc.gl3d ? sc.gl3d() : null;
   const view = g && g[0];
   // line the 2D camera up with the 3D cockpit, so lasers and Dusters match the 3D world
-  if (view === 'cockpit') { Cam.f = GFX.cockpitFocal(); Cam.cy = H / 2; } else { Cam.f = 520; Cam.cy = H / 2 - 20; }
+  if (view === 'cockpit') { Cam.f = GFX.cockpitFocal(); Cam.cy = GFX.cockpitCY(); } else { Cam.f = 520; Cam.cy = H / 2 - 20; }
   if (window.GFX && GFX.ready) {
     try { GFX.render(dt, view || null, g && g[1]); } catch (e) { console.error('3D frame', e); GFX.ready = false; GFX.error = String(e); }
   }
