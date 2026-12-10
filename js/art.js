@@ -222,6 +222,8 @@ function drawRedComet(x, y, s, wing = 0, t = 0, engines = 1, rot = 0) {
 
 // Dad's model steam ship on the dashboard (an old Earth steamer)
 function drawSteamModel(x, y, s, t = 0) {
+  // the realistic 3D model, pictured once when the game loads
+  if (window.GFX && GFX.steamship) { ctx.drawImage(GFX.steamship, x - 75 * s, y - 72 * s, 150 * s, 100 * s); return; }
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
   // stand
   ctx.fillStyle = '#5a3a1e'; ctx.fillRect(-40, 18, 80, 8);
@@ -281,10 +283,41 @@ function artemisBody(st) {
   // collar
   ctx.fillStyle = st.panel; ctx.fillRect(-6, -21, 12, 4);
 }
+// Artemis from Ryan's concept art: see-through hologram, solid with a render line, or glitching between them
+const _artC = document.createElement('canvas'); _artC.width = 180; _artC.height = 500;
+function artemisSprite(form, t) {
+  const g = _artC.getContext('2d'), w = 180, h = 500;
+  g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, h);
+  g.drawImage(form === 'solid' ? GFX.artemisSolid : GFX.artemisHolo, 0, 0, w, h);
+  g.globalCompositeOperation = 'source-atop';
+  if (form === 'solid') {
+    const ry = ((t * 0.45) % 1.6) * h;   // the glowing render line sweeps down her body now and then
+    const gr = g.createLinearGradient(0, ry - 30, 0, ry + 6); gr.addColorStop(0, 'rgba(110,243,255,0)'); gr.addColorStop(0.85, 'rgba(110,243,255,0.55)'); gr.addColorStop(1, 'rgba(230,255,255,0.95)');
+    g.fillStyle = gr; g.fillRect(0, ry - 30, w, 36);
+  } else {
+    g.fillStyle = 'rgba(0,10,20,0.35)';
+    const o = (t * 40) % 4; for (let y = o; y < h; y += 4) g.fillRect(0, y, w, 1.5);
+  }
+  return _artC;
+}
 function drawArtemis(x, y, s, t, alpha = 1, mood = ARTEMIS_MOOD) {
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
   let form = mood;
   if (mood === 'glitch') form = (Math.sin(t * 37) + Math.sin(t * 23)) > 0.4 ? 'solid' : 'holo';
+  if (window.GFX && GFX.artemisHolo && GFX.artemisSolid) {
+    const beam = ctx.createLinearGradient(0, 90, 0, -90);
+    beam.addColorStop(0, 'rgba(110,243,255,0.28)'); beam.addColorStop(1, 'rgba(110,243,255,0)');
+    ctx.globalAlpha = alpha; ctx.fillStyle = beam;
+    ctx.beginPath(); ctx.moveTo(-14, 92); ctx.lineTo(14, 92); ctx.lineTo(45, -84); ctx.lineTo(-45, -84); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(110,243,255,0.6)'; ctx.beginPath(); ctx.ellipse(0, 88, 24, 5, 0, 0, 7); ctx.fill();
+    ctx.translate(0, Math.sin(t * 1.5) * 2);
+    if (mood === 'glitch') ctx.translate(rand(-3, 3), 0);
+    ctx.globalAlpha = alpha * (form === 'solid' ? 1 : 0.82 + Math.random() * 0.06);
+    const hgt = 172, wid = hgt * 180 / 500;
+    ctx.drawImage(artemisSprite(form, t), -wid / 2, 88 - hgt, wid, hgt);
+    if (mood === 'glitch' && Math.random() < 0.3) { ctx.globalAlpha = alpha * 0.5; ctx.drawImage(_artC, 0, rand(100, 400), 180, 30, -wid / 2 + rand(-8, 8), 88 - hgt + rand(30, 140), wid, 10); }
+    ctx.restore(); return;
+  }
   // projector beam
   const beam = ctx.createLinearGradient(0, 90, 0, -90);
   beam.addColorStop(0, 'rgba(110,243,255,0.30)'); beam.addColorStop(1, 'rgba(110,243,255,0)');

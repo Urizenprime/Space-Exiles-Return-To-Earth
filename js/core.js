@@ -17,12 +17,18 @@ function resize() {
   const cw = Math.floor(W * s), ch = Math.floor(H * s);
   canvas.style.width = cw + 'px';
   canvas.style.height = ch + 'px';
+  const st = document.getElementById('stage'), gl = document.getElementById('gl');
+  if (st) { st.style.width = cw + 'px'; st.style.height = ch + 'px'; }
+  if (gl) { gl.style.width = cw + 'px'; gl.style.height = ch + 'px'; }
   canvas.width = Math.floor(cw * dpr);
   canvas.height = Math.floor(ch * dpr);
   SCALE = canvas.width / W;
 }
 addEventListener('resize', resize);
 resize();
+
+// true when the realistic 3D view is running (three.js loaded and WebGL works)
+const use3D = () => !!(window.GFX && GFX.ready);
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -66,6 +72,7 @@ const Input = {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     let gp = null;
     for (const p of pads) if (p && p.connected) { gp = p; break; }
+    if (gp && gp.id !== this.padId) { this.padId = gp.id; this.padType = /054c|playstation|dualshock|dualsense|ps[345]|wireless controller/i.test(gp.id) ? 'ps' : 'xbox'; }
     const b = [];
     this.axes = [0, 0, 0, 0];
     if (gp) {
@@ -108,14 +115,10 @@ const Input = {
     if (this.keys.ArrowUp) y -= 1; if (this.keys.ArrowDown) y += 1;
     return { x: clamp(x, -1, 1), y: clamp(y, -1, 1) };
   },
-  btn(a) { // label for on-screen prompts
-    const pad = this.lastDevice === 'pad';
-    const L = {
-      confirm: pad ? 'A' : 'Enter', use: pad ? 'A' : 'E', fire: pad ? 'RT' : 'Click',
-      transform: pad ? 'Y' : 'T', boost: pad ? 'LB' : 'Shift', back: pad ? 'B' : 'Esc', pause: pad ? 'Menu' : 'Esc',
-    };
-    return L[a] || a;
-  },
+  // on-screen prompt for an action: a token that text() draws as a key, mouse or controller-button icon.
+  // It is drawn for whichever input was used last, so prompts switch live. dev: '' = live, 'k' = keyboard, 'p' = controller
+  btn(a, dev = '') { return '\u27E6' + (dev ? dev + ':' : '') + a + '\u27E7'; },
+  padType: 'xbox',   // 'xbox' (also the default for unknown pads: ROG Ally, Odin, Retroid) or 'ps'
 };
 
 addEventListener('keydown', e => {
@@ -236,10 +239,14 @@ const Sfx = {
 //  TEXT
 // ------------------------------------------------------------
 const FONT = '"Trebuchet MS", "Segoe UI", Verdana, sans-serif';
+const TOKEN = /\u27E6([^\u27E7]+)\u27E7/;
 function text(str, x, y, o = {}) {
-  ctx.font = `${o.weight || 'bold'} ${o.size || 26}px ${o.font || FONT}`;
-  ctx.textAlign = o.align || 'left';
+  str = String(str);
+  const size = o.size || 26, weight = o.weight || 'bold';
+  ctx.font = `${weight} ${size}px ${o.font || FONT}`;
   ctx.textBaseline = o.base || 'top';
+  if (TOKEN.test(str)) return textWithIcons(str, x, y, o, size, weight);
+  ctx.textAlign = o.align || 'left';
   if (o.shadow !== false) {
     ctx.fillStyle = 'rgba(0,0,0,0.85)';
     if (o.max) ctx.fillText(str, x + 2, y + 2, o.max); else ctx.fillText(str, x + 2, y + 2);
@@ -247,7 +254,97 @@ function text(str, x, y, o = {}) {
   ctx.fillStyle = o.color || '#fff';
   if (o.max) ctx.fillText(str, x, y, o.max); else ctx.fillText(str, x, y);
 }
-function textWidth(str, size, weight = 'bold') { ctx.font = `${weight} ${size}px ${FONT}`; return ctx.measureText(str).width; }
+// split "Press [confirm] to jump" into text and icon parts
+function textParts(str) { return String(str).split(/\u27E6([^\u27E7]+)\u27E7/).map((p, i) => i % 2 ? { icon: p } : { t: p }).filter(p => p.icon || p.t); }
+function measureStr(str, size, weight = 'bold') {
+  ctx.font = `${weight} ${size}px ${FONT}`;
+  let w = 0; for (const p of textParts(str)) w += p.icon ? iconWidth(p.icon, size) : ctx.measureText(p.t).width;
+  return w;
+}
+function textWithIcons(str, x, y, o, size, weight) {
+  const parts = textParts(str), total = measureStr(str, size, weight);
+  const k = o.max && total > o.max ? o.max / total : 1;
+  const align = o.align || 'left';
+  ctx.save();
+  ctx.translate(align === 'center' ? x - total * k / 2 : align === 'right' ? x - total * k : x, y); ctx.scale(k, 1);
+  ctx.textAlign = 'left'; let cx = 0;
+  for (const p of parts) {
+    if (p.icon) { drawIcon(p.icon, cx, 0, size); cx += iconWidth(p.icon, size); ctx.font = `${weight} ${size}px ${o.font || FONT}`; ctx.textBaseline = 'top'; continue; }
+    if (o.shadow !== false) { ctx.fillStyle = 'rgba(0,0,0,0.85)'; ctx.fillText(p.t, cx + 2, 2); }
+    ctx.fillStyle = o.color || '#fff'; ctx.fillText(p.t, cx, 0);
+    cx += ctx.measureText(p.t).width;
+  }
+  ctx.restore();
+}
+// ---- button icons (our own drawings, in the style of each controller) ----
+const KB_LABEL = { confirm: 'Enter', use: 'E', transform: 'T', boost: 'Shift', back: 'Esc', pause: 'Esc', fire: 'mouse', move: 'WASD', look: 'mouse-move' };
+const PAD_BTN = { confirm: 'S', use: 'S', back: 'E', transform: 'N', boost: 'LB', fire: 'RT', pause: 'MENU', move: 'LS', look: 'RS' };
+function iconSpec(tok) {
+  let dev = '', a = tok; const i = tok.indexOf(':'); if (i > 0) { dev = tok.slice(0, i); a = tok.slice(i + 1); }
+  const pad = dev ? dev === 'p' : Input.lastDevice === 'pad';
+  if (!pad) { const l = KB_LABEL[a] || a; return { kind: l === 'mouse' || l === 'mouse-move' ? l : 'key', label: l }; }
+  const b = PAD_BTN[a] || a, ps = Input.padType === 'ps';
+  if ('SENW'.includes(b) && b.length === 1) return { kind: 'face', b, ps };
+  if (b === 'LS' || b === 'RS') return { kind: 'stick', label: b === 'LS' ? (ps ? 'L' : 'LS') : (ps ? 'R' : 'RS') };
+  if (b === 'MENU') return { kind: 'menu', ps };
+  const names = ps ? { LB: 'L1', RB: 'R1', LT: 'L2', RT: 'R2' } : {};
+  return { kind: 'pill', label: names[b] || b };
+}
+function iconWidth(tok, size) {
+  const sp = iconSpec(tok), h = size * 1.15;
+  if (sp.kind === 'key') { ctx.save(); ctx.font = `bold ${Math.round(size * 0.62)}px ${FONT}`; const w = Math.max(h, ctx.measureText(sp.label).width + size * 0.7); ctx.restore(); return w + size * 0.25; }
+  if (sp.kind === 'pill' || sp.kind === 'menu') return h * 1.45 + size * 0.25;
+  return h + size * 0.25;
+}
+function drawIcon(tok, x, y, size) {
+  const sp = iconSpec(tok), h = size * 1.15, cy = y + size * 0.52, pad = size * 0.12;
+  const w = iconWidth(tok, size) - size * 0.25, x0 = x + pad;
+  ctx.save(); ctx.lineWidth = Math.max(1.5, size * 0.07); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const rr = (x1, y1, w1, h1, r) => { ctx.beginPath(); ctx.moveTo(x1 + r, y1); ctx.arcTo(x1 + w1, y1, x1 + w1, y1 + h1, r); ctx.arcTo(x1 + w1, y1 + h1, x1, y1 + h1, r); ctx.arcTo(x1, y1 + h1, x1, y1, r); ctx.arcTo(x1, y1, x1 + w1, y1, r); ctx.closePath(); };
+  if (sp.kind === 'key') {
+    // keyboard key cap
+    rr(x0, cy - h / 2 + 2, w, h, size * 0.18); ctx.fillStyle = '#9aa0aa'; ctx.fill();
+    rr(x0, cy - h / 2, w, h - 3, size * 0.18); ctx.fillStyle = '#eef0f4'; ctx.fill(); ctx.strokeStyle = '#555b66'; ctx.stroke();
+    ctx.fillStyle = '#1b1e24'; ctx.font = `bold ${Math.round(size * 0.62)}px ${FONT}`; ctx.fillText(sp.label, x0 + w / 2, cy - 1);
+  } else if (sp.kind === 'mouse' || sp.kind === 'mouse-move') {
+    // mouse, left button lit for click
+    const mw = h * 0.72, mx = x0 + (w - mw) / 2;
+    rr(mx, cy - h / 2, mw, h, mw / 2); ctx.fillStyle = '#eef0f4'; ctx.fill(); ctx.strokeStyle = '#555b66'; ctx.stroke();
+    if (sp.kind === 'mouse') { ctx.beginPath(); ctx.moveTo(mx + mw / 2, cy - h / 2); ctx.arc(mx + mw / 2, cy - h / 2 + mw / 2, mw / 2, -Math.PI / 2, Math.PI, true); ctx.lineTo(mx, cy - h * 0.05); ctx.lineTo(mx + mw / 2, cy - h * 0.05); ctx.closePath(); ctx.fillStyle = '#ff5a5a'; ctx.fill(); }
+    ctx.beginPath(); ctx.moveTo(mx + mw / 2, cy - h / 2); ctx.lineTo(mx + mw / 2, cy - h * 0.05); ctx.moveTo(mx, cy - h * 0.05); ctx.lineTo(mx + mw, cy - h * 0.05); ctx.stroke();
+  } else if (sp.kind === 'face') {
+    // face button: Xbox-style coloured letters, or PlayStation-style shapes
+    const r = h / 2, fx = x0 + r;
+    if (!sp.ps) {
+      // classic Xbox look: a coloured button with the letter on it
+      const col = { S: '#3fbf4a', E: '#e8413c', W: '#2f7fe0', N: '#f2c21b' }[sp.b];
+      const gr = ctx.createRadialGradient(fx - r * 0.3, cy - r * 0.35, r * 0.1, fx, cy, r);
+      gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.25, col); gr.addColorStop(1, col);
+      ctx.beginPath(); ctx.arc(fx, cy, r, 0, 7); ctx.fillStyle = gr; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.stroke();
+      ctx.fillStyle = sp.b === 'N' ? '#3a2c00' : '#ffffff'; ctx.font = `bold ${Math.round(size * 0.72)}px ${FONT}`; ctx.fillText({ S: 'A', E: 'B', W: 'X', N: 'Y' }[sp.b], fx, cy + 1);
+    } else {
+      ctx.beginPath(); ctx.arc(fx, cy, r, 0, 7); ctx.fillStyle = '#16181d'; ctx.fill(); ctx.strokeStyle = '#3c414b'; ctx.stroke();
+      const q = r * 0.5; ctx.lineWidth = Math.max(2, size * 0.1);
+      if (sp.b === 'S') { ctx.strokeStyle = '#8fb4ff'; ctx.beginPath(); ctx.moveTo(fx - q, cy - q); ctx.lineTo(fx + q, cy + q); ctx.moveTo(fx + q, cy - q); ctx.lineTo(fx - q, cy + q); ctx.stroke(); }
+      if (sp.b === 'E') { ctx.strokeStyle = '#ff6b6b'; ctx.beginPath(); ctx.arc(fx, cy, q, 0, 7); ctx.stroke(); }
+      if (sp.b === 'W') { ctx.strokeStyle = '#f08ad6'; ctx.strokeRect(fx - q * 0.9, cy - q * 0.9, q * 1.8, q * 1.8); }
+      if (sp.b === 'N') { ctx.strokeStyle = '#3fd0a8'; ctx.beginPath(); ctx.moveTo(fx, cy - q); ctx.lineTo(fx + q, cy + q * 0.75); ctx.lineTo(fx - q, cy + q * 0.75); ctx.closePath(); ctx.stroke(); }
+    }
+  } else if (sp.kind === 'stick') {
+    const r = h / 2, fx = x0 + r;
+    ctx.beginPath(); ctx.arc(fx, cy, r, 0, 7); ctx.fillStyle = '#16181d'; ctx.fill(); ctx.strokeStyle = '#8a909c'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(fx, cy, r * 0.62, 0, 7); ctx.stroke();
+    ctx.fillStyle = '#e8eaee'; ctx.font = `bold ${Math.round(size * 0.42)}px ${FONT}`; ctx.fillText(sp.label, fx, cy + 1);
+  } else {
+    // shoulder buttons, triggers and the menu button
+    rr(x0, cy - h * 0.42, w, h * 0.84, h * 0.3); ctx.fillStyle = '#16181d'; ctx.fill(); ctx.strokeStyle = '#8a909c'; ctx.stroke();
+    ctx.fillStyle = '#e8eaee';
+    if (sp.kind === 'menu') { if (sp.ps) { ctx.font = `bold ${Math.round(size * 0.36)}px ${FONT}`; ctx.fillText('OPTIONS', x0 + w / 2, cy + 1); } else for (let i = -1; i <= 1; i++) ctx.fillRect(x0 + w * 0.32, cy + i * h * 0.16 - 1, w * 0.36, Math.max(2, size * 0.07)); }
+    else { ctx.font = `bold ${Math.round(size * 0.55)}px ${FONT}`; ctx.fillText(sp.label, x0 + w / 2, cy + 1); }
+  }
+  ctx.restore();
+}
+function textWidth(str, size, weight = 'bold') { return measureStr(str, size, weight); }
 // wrap text into at most maxLines lines, shrinking the size until it fits
 function fitWrap(str, maxW, size, maxLines, weight = 'normal') {
   let s = size, lines = wrapLines(str, maxW, s, weight);
@@ -259,7 +356,7 @@ function wrapLines(str, maxW, size, weight = 'bold') {
   const words = str.split(' '); const lines = []; let cur = '';
   for (const w of words) {
     const t = cur ? cur + ' ' + w : w;
-    if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t;
+    if (measureStr(t, size, weight) > maxW && cur) { lines.push(cur); cur = w; } else cur = t;
   }
   if (cur) lines.push(cur);
   return lines;

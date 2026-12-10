@@ -10,10 +10,23 @@ const pauseMenu = new Menu([
   { label: 'Quit to Title', fn: () => { paused = false; Game.go('title'); } },
 ]);
 
+// the 3D view (three.js) for scenes that have one: sc.gl3d() -> [view, state]
+function render3d(sc, dt) {
+  const g = use3D() && sc && sc.gl3d ? sc.gl3d() : null;
+  const view = g && g[0];
+  // line the 2D camera up with the 3D cockpit, so lasers and Dusters match the 3D world
+  if (view === 'cockpit') { Cam.f = GFX.cockpitFocal(); Cam.cy = H / 2; } else { Cam.f = 520; Cam.cy = H / 2 - 20; }
+  if (window.GFX && GFX.ready) {
+    try { GFX.render(dt, view || null, g && g[1]); } catch (e) { console.error('3D frame', e); GFX.ready = false; GFX.error = String(e); }
+  }
+}
+
 let last = performance.now();
 function frame(now) {
   let dt = Math.min(0.05, (now - last) / 1000); last = now;
   Input.poll();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);   // see-through, so the 3D view below shows
   ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
   try {
     const sc = Game.scene;
@@ -22,6 +35,7 @@ function frame(now) {
       if (paused) releaseLock(); else if (sc.enter && (sc instanceof SpaceBattle || sc instanceof Dungeon)) Input.wantLock = true;
     }
     if (paused) {
+      render3d(sc, 0);
       sc.draw();
       ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, 0, W, H);
       text('PAUSED', W / 2, 80, { size: 48, align: 'center' });
@@ -29,7 +43,9 @@ function frame(now) {
       if (!paused && (sc instanceof SpaceBattle || sc instanceof Dungeon)) Input.wantLock = true;
     } else if (sc) {
       sc.update(dt);
-      if (Game.scene === sc) sc.draw(); else Game.scene.draw();
+      const now = Game.scene;
+      render3d(now, dt);
+      now.draw();
     }
   } catch (e) {
     console.error(e);

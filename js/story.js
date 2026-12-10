@@ -42,11 +42,22 @@ SCENES.title = () => {
   items.push({ label: 'Full Screen', fn: () => toggleFullscreen() });
   s.menu = new Menu(items);
   s.update = dt => { s.t += dt; Cam.yaw = Math.sin(s.t * 0.05) * 0.3; Cam.pitch = 0; Cam.roll = 0; s.menu.update(); };
+  // 3D: the real Red Comet model, slowly showing off its transformation
+  s.gl3d = () => {
+    const t = s.t, m = clamp(Math.sin(t * 0.45 - 1.2) * 1.6 + 0.5, 0, 1);
+    return ['comet', {
+      pos: GFX.plane(260, 290 + Math.sin(t) * 8), rot: window._rot || [0.45 + Math.sin(t * 0.5) * 0.04, 0.75 + Math.sin(t * 0.3) * 0.1, 0.25], scale: 1.5, mode: m,
+      earth: { p: GFX.plane(780, 520, -260), r: 270 * GFX.planeScale(-260) },
+      cam: GFX.planeCam,
+    }];
+  };
   s.draw = () => {
+    if (!use3D()) {
     ctx.fillStyle = '#02030a'; ctx.fillRect(0, 0, W, H);
     drawStars(s.t);
     drawEarth(760, 470, 260, 0.15 + 0.1 * Math.sin(s.t * 0.2), s.t);
     drawRedComet(250, 290 + Math.sin(s.t) * 8, 1.05, 0, s.t, 0.8 + 0.2 * Math.sin(s.t * 20));
+    }
     text('SPACE EXILES', W / 2 + 140, 30, { size: 68, align: 'center', color: '#ff3b3b' });
     text('RETURN TO EARTH', W / 2 + 140, 104, { size: 30, align: 'center', color: '#ffffff' });
     text('Quest 1: The Broken Cog', W / 2 + 140, 146, { size: 22, align: 'center', color: '#ffd9a0' });
@@ -67,8 +78,9 @@ SCENES.controls = () => {
       text(title, x + 20, 116, { max: 380, size: 26, color: '#ffd04a' });
       rows.forEach(([a, b], i) => { text(a, x + 20, 160 + i * 40, { max: 170, size: 21, color: '#6ef3ff' }); text(b, x + 400, 160 + i * 40, { max: 200, size: 21, align: 'right', weight: 'normal' }); });
     };
-    col(50, 'Keyboard + Mouse', [['WASD', 'move / steer'], ['Mouse', 'look / aim'], ['Click or Space', 'fire'], ['E or Enter', 'use / talk'], ['Shift', 'barrel roll'], ['T', 'transform'], ['Esc', 'pause menu']]);
-    col(490, 'Controller', [['Left stick', 'move / steer'], ['Right stick', 'look / aim'], ['RT', 'fire'], ['A', 'use / talk'], ['LB', 'barrel roll'], ['Y', 'transform'], ['Menu', 'pause menu']]);
+    const k = a => Input.btn(a, 'k'), p = a => Input.btn(a, 'p');
+    col(50, 'Keyboard + Mouse', [[k('move'), 'move / steer'], [k('look'), 'look / aim'], [k('fire') + ' ' + Input.btn('Space', 'k'), 'fire'], [k('use') + ' ' + k('confirm'), 'use / talk'], [k('boost'), 'barrel roll'], [k('transform'), 'transform'], [k('pause'), 'pause menu']]);
+    col(490, Input.padType === 'ps' ? 'Controller (PlayStation)' : 'Controller', [[p('move'), 'move / steer'], [p('look'), 'look / aim'], [p('fire'), 'fire'], [p('use'), 'use / talk'], [p('boost'), 'barrel roll'], [p('transform'), 'transform'], [p('pause'), 'pause menu']]);
     text('Press ' + Input.btn('confirm') + ' to go back', W / 2, H - 50, { size: 22, align: 'center', color: '#ffd04a' });
   };
   return s;
@@ -95,7 +107,7 @@ SCENES.opening = () => {
     ],
     scripted: (bt, dt) => {
       if (boomT == null) return;
-      boomT += dt;
+      boomT += dt; bt.boomT = boomT;
       bt.white = boomT < 0.6 ? boomT / 0.6 : Math.max(0, 1 - (boomT - 0.6) / 1.5);
       if (boomT > 0.6) bt.capGone = true;
       Cam.yaw += dt * 2.5 * Math.max(0, 1 - boomT / 4); Cam.pitch += dt * 1.2 * Math.max(0, 1 - boomT / 4);
@@ -111,7 +123,7 @@ SCENES.opening = () => {
 // Seen through Artemis's own sensors (cyan "AI view"), then a cutaway of the
 // pilot seat riding its rail down to the cabin bed with the servitor drones.
 SCENES.escape = () => {
-  const s = { t: 0, ship: { x: 330, y: 270, a: 0.9, eng: 0 }, dusters: [], shots: [], debris: [], booms: [], skip: 0 };
+  const s = { t: 0, ship: { x: 330, y: 270, a: 0.9, eng: 0 }, dusters: [], shots: [], debris: [], booms: [], skip: 0, debrisX: 2300 };
   s.parts = new Particles();
   const L = (t, who, txt) => ({ t, who, txt });
   const lines = [
@@ -152,7 +164,9 @@ SCENES.escape = () => {
     else if (t < 19.5) { sh.a = Math.PI / 2 + Math.sin(t * 3) * 0.25; sh.y = 270 + Math.sin(t * 1.7) * 90; sh.eng = 1; if (t > 13.5 && t < 14.3) sh.a += (t - 13.5) * 8; }
     else if (t < 23) { sh.x = lerp(sh.x, 560, dt * 0.8); sh.y = lerp(sh.y, 300, dt); sh.eng = Math.max(0, 1 - (t - 19.5)); sh.a += dt * 0.15; }
     else sh.a += dt * 0.1;
-    for (const d of s.debris) { d.x -= dt * (t < 19.5 ? 90 : t < 23 ? 40 : 8); d.a += d.va * dt; }
+    const dsp = t < 19.5 ? 90 : t < 23 ? 40 : 8;
+    for (const d of s.debris) { d.x -= dt * dsp; d.a += d.va * dt; }
+    s.debrisX -= dt * dsp * 1.6;   // 3D wreckage field (in game pixels), drifts in from the right
     for (const d of s.dusters) {
       if (d.dead) continue;
       if (d.pass) { d.x += dt * 330; if (d.x > W + 100) d.dead = true; }
@@ -162,24 +176,35 @@ SCENES.escape = () => {
     if (t > 42 || s.skip > 1) Game.go('wake');
     if (Input.held('confirm') || Input.mouse.down) s.skip += dt; else s.skip = Math.max(0, s.skip - dt);
   };
+  // 3D: the real Red Comet tumbling, then hiding in the Aurora's wreckage
+  s.gl3d = () => {
+    if (s.t >= 28) return null;
+    const t = s.t, sh = s.ship, k = GFX.planeScale();
+    return ['comet', {
+      pos: GFX.plane(sh.x, sh.y), dir2d: sh.a, bank: 0.55 + Math.sin(t * 2) * 0.15, scale: 0.85, mode: 0,
+      earth: { p: GFX.plane(W - 160, H + 140, -300), r: 330 * GFX.planeScale(-300) },
+      debris: { p: [s.debrisX * k, 0, -25] },
+      dusters: s.dusters.filter(d => !d.dead).map(d => ({ p: GFX.plane(d.x, d.y), dir2d: d.pass ? Math.PI / 2 : Math.atan2(sh.x - d.x, -(sh.y - d.y)) })), dusterScale: 1.3,
+      cam: GFX.planeCam,
+    }];
+  };
   s.draw = () => {
-    const t = s.t, sh = s.ship;
-    ctx.fillStyle = '#02040a'; ctx.fillRect(0, 0, W, H);
+    const t = s.t, sh = s.ship, g3 = use3D();
+    if (!g3 || t >= 28) { ctx.fillStyle = '#02040a'; ctx.fillRect(0, 0, W, H); }
     if (t < 28) {
       Cam.yaw = t * 0.03; Cam.pitch = 0; Cam.roll = 0;
-      drawStars(t);
-      drawEarth(W - 160, H + 120, 300, 0.1, t);
+      if (!g3) { drawStars(t); drawEarth(W - 160, H + 120, 300, 0.1, t); }
       // wreckage of the Aurora
-      for (const d of s.debris) {
+      if (!g3) for (const d of s.debris) {
         ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.a);
         ctx.fillStyle = '#5b6570'; ctx.fillRect(-d.r, -d.r * 0.4, d.r * 2, d.r * 0.8);
         ctx.fillStyle = '#3d444c'; ctx.fillRect(-d.r * 0.6, -d.r * 0.9, d.r * 0.5, d.r * 1.8);
         if (d.hot) { ctx.fillStyle = `rgba(255,140,40,${0.5 + 0.4 * Math.sin(t * 6 + d.a)})`; ctx.beginPath(); ctx.arc(d.r * 0.5, 0, d.r * 0.3, 0, 7); ctx.fill(); }
         ctx.restore();
       }
-      for (const d of s.dusters) if (!d.dead) drawDuster(d.x, d.y, 50, t + d.y);
+      if (!g3) for (const d of s.dusters) if (!d.dead) drawDuster(d.x, d.y, 50, t + d.y);
       for (const b of s.shots) if (b.t < 0.2) { ctx.strokeStyle = '#ff3b3b'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(b.x0, b.y0); ctx.lineTo(b.x1, b.y1); ctx.stroke(); }
-      drawRedComet(sh.x, sh.y, 0.6, 0, t, sh.eng * 0.8, sh.a);
+      if (!g3) drawRedComet(sh.x, sh.y, 0.6, 0, t, sh.eng * 0.8, sh.a);
       s.parts.draw();
       // Artemis's sensor view
       ctx.fillStyle = 'rgba(40,180,220,0.10)'; ctx.fillRect(0, 0, W, H);
@@ -220,10 +245,10 @@ SCENES.escape = () => {
       }
       text('SERVITORS', px, py - 82, { size: 14, align: 'center', color: '#9aa3ad' });
       // vitals readout
-      panel(24, 400, 300, 70, { stroke: '#6ef3ff' });
-      text('PILOT VITALS', 40, 410, { size: 16, color: '#6ef3ff' });
+      panel(24, 60, 300, 70, { stroke: '#6ef3ff' });
+      text('PILOT VITALS', 40, 70, { size: 16, color: '#6ef3ff' });
       ctx.strokeStyle = t > 36 ? '#4fe36b' : '#ffb347'; ctx.lineWidth = 2; ctx.beginPath();
-      for (let x = 0; x < 260; x += 4) { const ph = (x + t * 120) % 80; const y = ph > 30 && ph < 38 ? -16 : ph > 38 && ph < 44 ? 10 : 0; x ? ctx.lineTo(44 + x, 450 + y) : ctx.moveTo(44 + x, 450 + y); }
+      for (let x = 0; x < 260; x += 4) { const ph = (x + t * 120) % 80; const y = ph > 30 && ph < 38 ? -16 : ph > 38 && ph < 44 ? 10 : 0; x ? ctx.lineTo(44 + x, 110 + y) : ctx.moveTo(44 + x, 110 + y); }
       ctx.stroke();
       ctx.fillStyle = `rgba(0,0,0,${clamp((t - 40) / 2, 0, 1)})`; ctx.fillRect(0, 0, W, H);
     }
@@ -311,9 +336,10 @@ SCENES.wake = () => {
     if (s.view) { s.viewT += dt; s.sand = Math.min(0.6, s.sand + dt * 0.01); for (const m of s.tf) m.y += m.sp * dt; }
     s.dlg.update(dt);
   };
+  s.gl3d = () => ['cabin', { t: s.t, view: s.view, viewT: s.viewT, sand: s.sand }];
   s.draw = () => {
     const t = s.t;
-    drawCabin(s, t);
+    if (!use3D()) drawCabin(s, t);
     if (s.showArtemis) drawArtemis(W - 150, 190, 1.05, t, 1 - s.dark * 0.8);
     if (s.msg) {
       const blink = (t * 2 % 1) < 0.6;
@@ -547,6 +573,12 @@ SCENES.quest1space = () => new SpaceBattle({
   onWin: () => Game.go('landing'),
 });
 
+// the cockpit view near the Moon's surface: alt = height above the base, pitch < 0 looks down
+function moonGround(alt, pitch, roll, speed) {
+  const z = 520;
+  return { yaw: 0, pitch, roll, speed, shield: 0.85, mood: 'holo', mode: 0, ground: { p: [0, -alt, z] }, base: { p: [0, -alt, z] } };
+}
+
 // ---------- LANDING on the dark side of the Moon (no air: black sky, grey dust) ----------
 SCENES.landing = () => {
   const s = { t: 0 };
@@ -562,8 +594,14 @@ SCENES.landing = () => {
     if (s.dlg) s.dlg.update(dt);
     else if (s.t > 0.5 && (Input.pressed('confirm') || Input.mouse.clicked)) s.t = 5;
   };
+  // 3D: drop toward the real Moon surface and the old base's domes, from the cockpit
+  s.gl3d = () => {
+    const k = ease(Math.min(1, s.t / 5)), alt = lerp(520, 14, k);
+    return ['cockpit', moonGround(alt, lerp(-0.45, -0.08, k), Math.sin(s.t * 3) * 0.02, lerp(160, 0, k))];
+  };
   s.draw = () => {
     const k = Math.min(1, s.t / 5);
+    if (use3D()) { text('LANDING: DARK SIDE OF THE MOON', W / 2, 60, { size: 34, align: 'center' }); if (s.dlg) s.dlg.draw(); return; }
     // no air on the Moon: the sky stays black and starry
     ctx.fillStyle = '#02030a'; ctx.fillRect(0, 0, W, H);
     Cam.yaw = 0; Cam.pitch = 0; Cam.roll = Math.sin(s.t * 3) * 0.02;
@@ -595,7 +633,13 @@ SCENES.flyout = () => {
     { who: 'ARTEMIS', text: 'Already on it. Next stop: a nice quiet spot to fit that cog.' },
   ], () => Game.go('ending'));
   s.update = dt => { s.t += dt; s.dlg.update(dt); };
+  s.gl3d = () => {
+    const k = ease(Math.min(1, s.t / 6)), st = moonGround(lerp(14, 1400, k), lerp(0, 0.45, k), 0, lerp(0, 300, k));
+    st.earth = { p: [-300, 1500, 2600], r: 420 };   // Earth hanging over the horizon as you climb out
+    return ['cockpit', st];
+  };
   s.draw = () => {
+    if (use3D()) { s.dlg.draw(); return; }
     const k = Math.min(1, s.t / 6);
     ctx.fillStyle = '#02030a'; ctx.fillRect(0, 0, W, H);
     Cam.yaw = 0; Cam.pitch = 0; Cam.roll = 0;
@@ -619,7 +663,8 @@ SCENES.ending = () => {
   s.say = 'Swapping the jammed cog for the spare from the repair base...';
   s.update = dt => {
     s.t += dt;
-    s.wing += clamp(s.wingTarget - s.wing, -dt / 1.1, dt / 1.1);
+    const wt = use3D() ? 3.2 : 1.1;   // the 3D model's 5-step transformation needs a little longer
+    s.wing += clamp(s.wingTarget - s.wing, -dt / wt, dt / wt);
     if (s.step === 'fit') {
       s.fit += dt / 4;
       if ((s.t * 6 | 0) % 2 === 0 && Math.random() < 0.1) Sfx.tone(rand(200, 600), 0.05, 'square', 0.04);
@@ -630,7 +675,7 @@ SCENES.ending = () => {
       }
     } else if (s.step === 'transforming') {
       s.tt += dt;
-      if (s.tt > 1.4) { s.step = 'ready'; s.say = `Travel mode! Wings back, guns away, jump drive online. Hold ${Input.btn('confirm')} to JUMP. (${Input.btn('transform')} switches modes.)`; }
+      if (s.tt > (use3D() ? 3.4 : 1.4)) { s.step = 'ready'; s.say = `Travel mode! Wings back, guns away, jump drive online. Hold ${Input.btn('confirm')} to JUMP. (${Input.btn('transform')} switches modes.)`; }
     } else if (s.step === 'ready') {
       if (Input.pressed('transform')) { s.wingTarget = s.wingTarget ? 0 : 1; Sfx.transform(); }
       const canJump = s.wingTarget === 1 && Math.abs(s.wing - 1) < 0.01;
@@ -646,9 +691,20 @@ SCENES.ending = () => {
       }
     }
   };
+  // 3D: the real Red Comet, so the transformation plays on the actual model
+  s.gl3d = () => {
+    if (s.step === 'jump') return null;
+    const t = s.t, sh = s.step === 'transforming' ? 0.04 : 0;
+    return ['comet', {
+      pos: GFX.plane(W / 2 - 120 + rand(-sh, sh) * 60, 270 + Math.sin(t * 0.8) * 6), rot: [0.42 + Math.sin(t * 0.4) * 0.03, 0.85 + Math.sin(t * 0.25) * 0.12, 0.2 + rand(-sh, sh)], scale: 1.6, mode: ease(s.wing),
+      moon: { p: GFX.plane(W - 140, 120, -400), r: 70 * GFX.planeScale(-400) },
+      earth: { p: GFX.plane(-200, 640, -900), r: 520 * GFX.planeScale(-900) },
+      cam: GFX.planeCam,
+    }];
+  };
   s.draw = () => {
-    const t = s.t;
-    ctx.fillStyle = '#02030a'; ctx.fillRect(0, 0, W, H);
+    const t = s.t, g3 = use3D() && s.step !== 'jump';
+    if (!g3) { ctx.fillStyle = '#02030a'; ctx.fillRect(0, 0, W, H); }
     Cam.yaw = t * 0.01; Cam.pitch = 0; Cam.roll = 0;
     if (s.step === 'jump') {
       // hyperspace streaks
@@ -663,10 +719,10 @@ SCENES.ending = () => {
       if (s.jt > 2.2) { ctx.fillStyle = `rgba(255,255,255,${Math.min(1, (s.jt - 2.2))})`; ctx.fillRect(0, 0, W, H); }
       return;
     }
-    drawStars(t);
-    drawMoon(820, 120, 60);
     const shake = s.step === 'transforming' ? 3 : 0;
-    drawRedComet(W / 2 - 120 + rand(-shake, shake), 270, 1.35, ease(s.wing), t, s.step === 'jump' ? 2 : 0.7 + s.hold);
+    if (!g3) drawStars(t);
+    if (!g3) drawMoon(820, 120, 60);
+    if (!g3) drawRedComet(W / 2 - 120 + rand(-shake, shake), 270, 1.35, ease(s.wing), t, s.step === 'jump' ? 2 : 0.7 + s.hold);
     // mode label
     text(s.wing > 0.5 ? 'TRAVEL MODE' : 'BATTLE MODE', W / 2 - 120, 30, { size: 30, align: 'center', color: s.wing > 0.5 ? '#6ef3ff' : '#ff6a6a' });
     // cog fitting bar

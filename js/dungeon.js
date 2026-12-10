@@ -487,7 +487,7 @@ class Dungeon {
       const rad = e.kind === 'boss' ? 0.75 : 0.32;
       if (across < rad && along < bestD && this.los(this.px, this.py, e.x, e.y)) { best = e; bestD = along; }
     }
-    const wallD = this.zbuf[RW >> 1] || 20;
+    const wallD = use3D() ? this.wallAhead() : (this.zbuf[RW >> 1] || 20);
     const hitD = best && bestD < wallD + 0.3 ? bestD : wallD;
     this.fx.push({ x: this.px + ca * (hitD - 0.1), y: this.py + sa * (hitD - 0.1), t: 0, life: 0.15, spr: 'spark' });
     if (best && bestD < wallD + 0.3) this.hitEnemy(best);
@@ -620,11 +620,22 @@ class Dungeon {
     g.fillStyle = '#333'; g.fillRect(bx - 24, by - 6, 10, 10);
   }
 
+  // 3D: the base is drawn by js/dungeon3d.js from this same game state
+  gl3d() { return ['dungeon', this]; }
+  // distance to the wall straight ahead (the 3D view has no ray-cast depth buffer)
+  wallAhead() {
+    const ca = Math.cos(this.pa), sa = Math.sin(this.pa);
+    for (let d = 0.05; d < 30; d += 0.05) if (this.solid(this.px + ca * d, this.py + sa * d)) return d;
+    return 30;
+  }
+
   draw() {
+    if (!use3D()) {
     this.render();
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(this.buf, 0, 0, W, H);
     ctx.imageSmoothingEnabled = true;
+    }
     // crosshair
     ctx.strokeStyle = 'rgba(255,90,90,0.9)'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(W / 2 - 12, H / 2); ctx.lineTo(W / 2 - 4, H / 2); ctx.moveTo(W / 2 + 4, H / 2); ctx.lineTo(W / 2 + 12, H / 2);
@@ -657,7 +668,8 @@ class Dungeon {
     if (this.t < 9) {
       ctx.globalAlpha = Math.min(1, 9 - this.t);
       const pad = Input.lastDevice === 'pad';
-      const lines = pad ? ['Left stick: move', 'Right stick: turn', 'RT: fire   A: use'] : ['WASD: move', 'Mouse or arrows: turn', 'Click: fire   E: use'];
+      const B = Input.btn.bind(Input);
+      const lines = pad ? [B('move') + ' move', B('look') + ' turn', B('fire') + ' fire   ' + B('use') + ' use'] : [B('move') + ' move', B('look') + ' or arrows: turn', B('fire') + ' fire   ' + B('use') + ' use'];
       panel(W - 300, H - 150, 280, 130, { stroke: '#ffd04a' });
       lines.forEach((l, i) => text(l, W - 282, H - 136 + i * 36, { max: 250, size: 21, color: '#ffe9a8' }));
       ctx.globalAlpha = 1;

@@ -26,7 +26,7 @@ class SpaceBattle {
     const z = initial ? rand(700, 1300) : rand(1100, 1500);
     this.enemies.push({
       x: rand(-500, 500), y: rand(-260, 260), z, hp: 2, t: rand(0, 6), flash: 0,
-      ax: rand(-320, 320), ay: rand(-170, 170), az: rand(260, 460), phase: 'in', life: 0, fireT: rand(1.5, 3.5), w: rand(0.6, 1.3),
+      ax: rand(-320, 320), ay: use3D() ? rand(-40, 190) : rand(-170, 170), az: rand(260, 460), phase: 'in', life: 0, fireT: rand(1.5, 3.5), w: rand(0.6, 1.3),
     });
   }
 
@@ -118,6 +118,24 @@ class SpaceBattle {
     }
   }
 
+  // what the 3D cockpit view should show this frame
+  gl3d() {
+    const o = this.o, f = Cam.f || 520;
+    const st = {
+      yaw: Cam.yaw + (Cam.shakeX || 0) / f * 0.5, pitch: Cam.pitch + (Cam.shakeY || 0) / f * 0.5, roll: Cam.roll,
+      speed: this.ended && this.white > 0 ? 60 : 260, shield: clamp(this.shield, 0, 1),
+      mood: this.shield < 0.35 || o.warning || this.capHurt > 0 ? 'glitch' : (typeof ARTEMIS_MOOD !== 'undefined' ? ARTEMIS_MOOD : 'holo'),
+      mode: 0,
+    };
+    if (o.planet === 'earth') st.earth = { p: [-150, -700, 1300], r: 900 };
+    if (o.planet === 'moon') st.moon = { p: [700, -420, 1600], r: 560 };
+    if (o.capital) st.aurora = { p: [-380, 130, 1300], scale: 1.5, gone: this.capGone, boom: this.boomT != null ? this.boomT / 1.6 : 0, hurt: this.capHurt };
+    if (this.allies.length) st.allies = this.allies.map(a => ({ x: a.x, y: a.y, z: a.z, ph: a.ph }));
+    st.dusters = this.enemies.map(e => ({ x: e.x, y: e.y, z: e.z, phase: e.phase, t: e.t }));
+    st.shots = this.shots.map(s => ({ x: s.x, y: s.y, z: s.z }));
+    return ['cockpit', st];
+  }
+
   damage(n) {
     this.shield -= n; this.lastHit = this.t; this.hurtFlash = 1; Sfx.hurt();
     if (this.shield <= 0) {
@@ -125,6 +143,9 @@ class SpaceBattle {
       this.comms.say('ARTEMIS', 'Shields down! Emergency reboot... done. Try the barrel roll, Ash: ' + Input.btn('boost') + '.', 4);
     }
   }
+
+  // the 3D cockpit has a wider view, so the Dusters are drawn a bit bigger to stay easy to hit
+  dusterSize() { return use3D() ? 95 : 70; }
 
   enemyFire(e) {
     const tx = rand(-30, 30), ty = rand(-30, 30);
@@ -146,7 +167,7 @@ class SpaceBattle {
       const d = Math.hypot(p.x - Cam.cx, p.y - Cam.cy);
       if (d < size * 0.7 + 28 && p.z < bestZ) { best = { obj, kind }; bestZ = p.z; bestP = p; }
     };
-    for (const e of this.enemies) if (e.phase !== 'out' || e.z > 80) check(e, 70, 'enemy');
+    for (const e of this.enemies) if (e.phase !== 'out' || e.z > 80) check(e, this.dusterSize(), 'enemy');
     for (const s of this.shots) check(s, 30, 'shot');
     const gx = this.gun ? W - 210 : 210, gy = H - 150;
     const tx = bestP ? bestP.x : Cam.cx, ty = bestP ? bestP.y : Cam.cy;
@@ -163,7 +184,13 @@ class SpaceBattle {
   }
 
   drawWorld() {
-    const t = this.t;
+    const t = this.t, g3 = use3D();
+    if (!g3) this.drawBackdrop2D(t);
+    this.drawFighters(t, g3);
+  }
+
+  // the older 2D picture: used only when the 3D view can't run
+  drawBackdrop2D(t) {
     ctx.fillStyle = '#02030a'; ctx.fillRect(0, 0, W, H);
     drawStars(t);
     // planet
@@ -185,11 +212,20 @@ class SpaceBattle {
       const p = Cam.project(-350, 120, 1500);
       if (p) drawCapital(p.x, p.y, 300 * Cam.f / p.z * 2.2, t, this.capHurt);
     }
+  }
+
+  // Dusters, their shots and the lasers (2D, lined up with the 3D view)
+  drawFighters(t, g3) {
     // draw everything sorted far to near
-    const items = [];
-    for (const a of this.allies) { const p = Cam.project(a.x, a.y, a.z); if (p) items.push({ z: p.z, d: () => drawAlly(p.x, p.y, 60 * Cam.f / p.z, t + a.ph) }); }
-    for (const e of this.enemies) { const p = Cam.project(e.x, e.y, e.z); if (p) items.push({ z: p.z, d: () => drawDuster(p.x, p.y, 70 * Cam.f / p.z, t + e.t, e.flash) }); }
-    for (const s of this.shots) {
+    const items = [], ds = this.dusterSize();
+    if (!g3) for (const a of this.allies) { const p = Cam.project(a.x, a.y, a.z); if (p) items.push({ z: p.z, d: () => drawAlly(p.x, p.y, 60 * Cam.f / p.z, t + a.ph) }); }
+    if (!g3) for (const e of this.enemies) { const p = Cam.project(e.x, e.y, e.z); if (p) items.push({ z: p.z, d: () => drawDuster(p.x, p.y, ds * Cam.f / p.z, t + e.t, e.flash) }); }
+    // a hit flashes a ring round the 3D Duster
+    if (g3) for (const e of this.enemies) if (e.flash > 0) { const p = Cam.project(e.x, e.y, e.z); if (p) items.push({ z: p.z, d: () => { ctx.strokeStyle = `rgba(255,240,200,${e.flash})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y, ds * Cam.f / p.z * 0.6, 0, 7); ctx.stroke(); } }); }
+    // in 3D, anything below the glare shield is behind the dash
+    ctx.save();
+    if (g3 && GFX.dashTop) { ctx.beginPath(); ctx.rect(-50, -50, W + 100, GFX.dashTop + 50); ctx.clip(); }
+    if (!g3) for (const s of this.shots) {
       const p = Cam.project(s.x, s.y, s.z);
       if (p) items.push({
         z: p.z, d: () => {
@@ -201,6 +237,7 @@ class SpaceBattle {
       });
     }
     items.sort((a, b) => b.z - a.z).forEach(i => i.d());
+    ctx.restore();
     // ally lasers for atmosphere
     if (this.allies.length && (t * 3 | 0) % 2 === 0) {
       const a = this.allies[(t * 1.7 | 0) % this.allies.length];
@@ -229,12 +266,14 @@ class SpaceBattle {
       ctx.beginPath(); ctx.arc(Cam.cx, Cam.cy, 20, 0, 7); ctx.moveTo(Cam.cx - 34, Cam.cy); ctx.lineTo(Cam.cx - 12, Cam.cy); ctx.moveTo(Cam.cx + 12, Cam.cy); ctx.lineTo(Cam.cx + 34, Cam.cy);
       ctx.moveTo(Cam.cx, Cam.cy - 34); ctx.lineTo(Cam.cx, Cam.cy - 12); ctx.moveTo(Cam.cx, Cam.cy + 12); ctx.lineTo(Cam.cx, Cam.cy + 34); ctx.stroke();
     }
-    // cockpit (tilts with the barrel roll)
+    // cockpit (tilts with the barrel roll); the 3D view draws its own cockpit
+    if (!use3D()) {
     ctx.save();
     if (Cam.roll) { ctx.translate(W / 2, H / 2); ctx.rotate(Math.sin(Cam.roll) * 0.08); ctx.translate(-W / 2, -H / 2); }
     ctx.translate(Cam.shakeX * 0.5, Cam.shakeY * 0.5);
     drawCockpit({ t, shield: clamp(this.shield, 0, 1), warning: this.shield < 0.35 || this.o.warning });
     ctx.restore();
+    }
     // HUD
     if (!this.o.hideKills) {
       panel(W - 270, 20, 250, 70, { stroke: '#ff6a6a' });
@@ -246,8 +285,8 @@ class SpaceBattle {
       ctx.globalAlpha = a;
       const pad = Input.lastDevice === 'pad';
       const lines = pad
-        ? ['Left stick: steer', 'RT: fire lasers', 'LB: barrel roll (dodge)']
-        : ['Mouse or WASD: steer', 'Click or Space: fire lasers', 'Shift: barrel roll (dodge)'];
+        ? [Input.btn('move') + ' steer', Input.btn('fire') + ' fire lasers', Input.btn('boost') + ' barrel roll (dodge)']
+        : [Input.btn('look') + ' or ' + Input.btn('move') + ' steer', Input.btn('fire') + ' fire lasers', Input.btn('boost') + ' barrel roll (dodge)'];
       panel(20, 170, 330, 130, { stroke: '#ffd04a' });
       lines.forEach((l, i) => text(l, 38, 184 + i * 36, { max: 296, size: 22, color: '#ffe9a8' }));
       ctx.globalAlpha = 1;

@@ -4,11 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Space Exiles: Return To Earth</title>
-<meta name="claude:search" content="Space Exiles: Return To Earth is a browser space adventure game played from a starfighter cockpit and in first person. The player fights alien fighters in space, decodes a picture puzzle message, explores an abandoned navy base on the dark side of the Moon, defeats a sand monster boss, and repairs a transforming ship. Retro semi-pixel shooter style with keyboard, mouse or controller support.">
+<meta name="claude:search" content="Space Exiles: Return To Earth is a browser space adventure game played from a starfighter cockpit and in first person. The player fights alien fighters in space, decodes a picture puzzle message, explores an abandoned navy base on the dark side of the Moon, defeats a sand monster boss, and repairs a transforming ship. Realistic 3D graphics drawn with three.js with keyboard, mouse or controller support.">
 <style>
   html,body{margin:0;height:100%;background:#000;overflow:hidden;}
   body{display:flex;align-items:center;justify-content:center;}
-  canvas{display:block;background:#000;outline:none;}
+  #stage{position:relative;}
+  #stage canvas{display:block;position:absolute;left:0;top:0;outline:none;}
+  #gl{visibility:hidden;background:#000;}
+  #game{background:transparent;}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#000000">
@@ -20,13 +23,15 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 </head>
 <body>
-<canvas id="game" tabindex="0"></canvas>
+<div id="stage"><canvas id="gl"></canvas><canvas id="game" tabindex="0"></canvas></div>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
 <script src="js/core.js"></script>
 <script src="js/art.js"></script>
 <script src="js/space.js"></script>
 <script src="js/story.js"></script>
 <script src="js/dungeon.js"></script>
 <script src="js/main.js"></script>
+<script type="module" src="js/gfx3d.js"></script>
 <script>
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').catch(function () {});
