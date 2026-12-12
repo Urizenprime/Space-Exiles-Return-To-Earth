@@ -8,7 +8,8 @@
 //  instead of legs that spreads out across the floor. About 2.45 units tall.
 //  scatter(): bursts into sand and re-forms (how Grainwraiths dodge).
 // ============================================================
-export function buildGrainwraith(THREE) {
+import { mergeStatic, dropLights } from './merge.js';
+export function buildGrainwraith(THREE, opts = {}) {
   const group = new THREE.Group();
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
   let seed = 7; const R = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -203,7 +204,7 @@ export function buildGrainwraith(THREE) {
   for (const [sc, sp, op] of [[1.18, 0.6, 0.9], [1.4, 0.9, 0.7], [1.75, 1.3, 0.45]]) { const m = M.wisp.clone(); m.map = wispMap.clone(); m.map.needsUpdate = true; m.map.repeat.set(2, 1); m.opacity = op; const l = vortex(sc, m); layers.push({ t: m.map, sp }); l.castShadow = false; }
   const floor = add(new THREE.CircleGeometry(1.3, 48), M.floor, torn); floor.rotation.x = -Math.PI / 2; floor.position.y = 0.012; floor.castShadow = false;
   // flying grains
-  const NP = 2400, PP = new Float32Array(NP * 3), seeds = [];
+  const NP = 1200, PP = new Float32Array(NP * 3), seeds = [];
   for (let i = 0; i < NP; i++) seeds.push({ a: R() * 6.283, y: R(), r: R(), s: 0.5 + R(), k: R() });
   const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(PP, 3));
   const grains = new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xd8b078, size: 0.022, transparent: true, opacity: 0.85, depthWrite: false })); grains.frustumCulled = false; group.add(grains);
@@ -233,9 +234,10 @@ export function buildGrainwraith(THREE) {
     if (sc >= 0) {
       sc += dt / 2.2;
       const k = sc < 0.35 ? THREE.MathUtils.smoothstep(sc / 0.35, 0, 1) : sc < 0.55 ? 1 : 1 - THREE.MathUtils.smoothstep((sc - 0.55) / 0.45, 0, 1);
-      for (const m of parts) { const h = m.userData.home; m.position.copy(h.p).addScaledVector(m.userData.fly, k); m.scale.copy(h.s).multiplyScalar(1 - k * 0.92); m.quaternion.copy(h.q); m.rotateX(m.userData.spin.x * k); m.rotateY(m.userData.spin.y * k); }
+      // the body collapses into the vortex while the grains burst outward
+      const sk = 1 - k * 0.94; body.scale.setScalar(sk); body.position.y = bob - k * 1.0; head.scale.setScalar(1.35 * sk); head.position.y = 2.1 + bob - k * 1.9; body.rotation.y = k * 3; head.rotation.y = k * 3;
       torn.scale.set(1 + k * 0.6, 1 - k * 0.5, 1 + k * 0.6); heartGlow.intensity *= 1 - k * 0.8;
-      if (sc >= 1) { sc = -1; for (const m of parts) { const h = m.userData.home; m.position.copy(h.p); m.scale.copy(h.s); m.quaternion.copy(h.q); } torn.scale.set(1, 1, 1); }
+      if (sc >= 1) { sc = -1; body.scale.setScalar(1); head.scale.setScalar(1.35); body.rotation.y = 0; torn.scale.set(1, 1, 1); }
     }
     const burst = sc >= 0 ? Math.sin(Math.min(1, sc) * Math.PI) : 0;
     for (let i = 0; i < NP; i++) {
@@ -253,5 +255,6 @@ export function buildGrainwraith(THREE) {
     pg.attributes.position.needsUpdate = true;
   }
   update(0);
+  mergeStatic(THREE, group); dropLights(group, opts.lights);
   return { group, update, setAttack: v => { attackTarget = v ? 1 : 0; }, scatter: () => { if (sc < 0) sc = 0; } };
 }

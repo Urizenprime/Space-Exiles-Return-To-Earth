@@ -34,7 +34,13 @@
 <script type="module" src="js/gfx3d.js"></script>
 <script>
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  navigator.serviceWorker.register('sw.js').catch(function () {});
+  // A returning player opens the saved copy at once. If a newer version finishes downloading while they
+  // are still on the title screen (first 20 s), reload once so they play the new one now, not next time.
+  var hadSW = !!navigator.serviceWorker.controller, t0 = Date.now();
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (hadSW && Date.now() - t0 < 20000 && !sessionStorage.getItem('se-reloaded')) { sessionStorage.setItem('se-reloaded', '1'); location.reload(); }
+  });
+  navigator.serviceWorker.register('sw.js').then(function (r) { r.update(); }).catch(function () {});
 }
 </script>
 </body>

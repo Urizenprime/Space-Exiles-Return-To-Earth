@@ -26,7 +26,7 @@ let renderer;
 try {
   renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
 } catch (e) { G.error = 'WebGL not available'; }
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -181,7 +181,7 @@ function makeDebris(n, spread, seed = 3, zSpread = spread) {
 }
 
 // ---------- Duster fighters and their sand-fire shots (shared by views) ----------
-const DUSTER_SCALE = 22;
+const DUSTER_SCALE = 28;   // bigger so the Dusters read clearly against space
 function dusterPool(parent) { return { parent, list: [], shots: [] }; }
 let shotTex;
 function syncDusters(pool, dt, ds, toV, scale = DUSTER_SCALE, aim) {
@@ -208,7 +208,7 @@ function syncShots(pool, shots, toV, size) {
 //  VIEW 1: COCKPIT (space battles, landing, fly-out)
 // ============================================================
 let cDusters, xDusters, shellParts, worldCam, glance = 0;
-let cockpit, world, earth, moon, aurora, allies = [], streaks, boom, boomLight, landDomes, ground;
+let beams, cockpit, world, earth, moon, aurora, allies = [], streaks, boom, boomLight, landDomes, ground;
 function setupCockpit() {
   cockpit = buildCockpit(THREE, renderer);
   const sc = cockpit.scene;
@@ -225,6 +225,9 @@ function setupCockpit() {
   earth = makeEarth(1); world.add(earth);
   moon = makeMoon(1); world.add(moon);
   aurora = makeAurora(); world.add(aurora);
+  // a warm "sun" that lights the ships out in space (it lives in the world group, so it never lights the cockpit pass)
+  const key = new THREE.DirectionalLight(0xffe2c0, 2.4); key.position.set(-400, 600, -300); world.add(key, key.target);
+  const fillW = new THREE.DirectionalLight(0x7090ff, 0.8); fillW.position.set(500, -200, 400); world.add(fillW, fillW.target);
   for (let i = 0; i < 4; i++) { const a = makeAlly(); allies.push(a); world.add(a); }
   boom = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), new THREE.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: 1, toneMapped: false }));
   boom.visible = false; world.add(boom);
@@ -235,6 +238,12 @@ function setupCockpit() {
   streaks = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(P, 3)), new THREE.LineBasicMaterial({ color: 0xb4c8ff, transparent: true, opacity: 0.35 }));
   streaks.userData.s = Array.from({ length: N }, () => ({ x: (Math.random() - 0.5) * 1200, y: (Math.random() - 0.5) * 800, z: Math.random() * 900 + 10 }));
   streaks.frustumCulled = false; sc.add(streaks);
+  // our laser beams: they start out at the wing cannons, so the cockpit hides where they begin
+  beams = new THREE.Group(); sc.add(beams);
+  const beamGeo = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5);
+  const outer = new THREE.MeshBasicMaterial({ color: 0xff2a20, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const inner = new THREE.MeshBasicMaterial({ color: 0xffe0d0, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  for (let i = 0; i < 6; i++) { const b = new THREE.Group(); const o = new THREE.Mesh(beamGeo, outer), c = new THREE.Mesh(beamGeo, inner); c.scale.set(0.35, 0.35, 1); b.add(o, c); b.visible = false; o.frustumCulled = c.frustumCulled = false; beams.add(b); }
   // the old rebel base on the Moon: domes and towers for the landing
   landDomes = new THREE.Group();
   const domeM = new THREE.MeshStandardMaterial({ color: 0x3d4248, metalness: 0.6, roughness: 0.5 });
@@ -269,6 +278,7 @@ function setupCockpit() {
 }
 let EYE_LIFT = 0.12, EYE_BACK = 0.15, COCKPIT_FOV = 84, EYE_TILT = 0.22, GLANCE_TILT = 0.34, WORLD_FOV = 68, SQUASH = 0.72;   // Ryan: a wider view that shows both side consoles
 const _S = new THREE.Matrix4(), _T = new THREE.Matrix4();
+const _a = new THREE.Vector3(), _b = new THREE.Vector3();
 const _F = new THREE.Matrix4().makeScale(-1, 1, 1), _M = new THREE.Matrix4(), _Y = new THREE.Matrix4(), _P = new THREE.Matrix4(), _Z = new THREE.Matrix4();
 // 2D game coordinates (x right, y up, z ahead) -> the 3D cockpit scene (x is mirrored)
 const P3 = (x, y, z) => V(-x, y, z);
@@ -303,6 +313,15 @@ function cockpitFrame(dt, st) {
   // Duster fighters and their shots
   syncDusters(cDusters, dt, st.dusters || [], e => P3(e.x, e.y, e.z));
   syncShots(cDusters, st.shots || [], e => P3(e.x, e.y, e.z), 34);
+  // laser beams from the wing cannons, in the ship's own frame
+  beams.children.forEach((b, i) => {
+    const L = st.lasers && st.lasers[i]; b.visible = !!L; if (!L) return;
+    _a.set(-L.side * 3.2, -1.1, 2.5);                       // cannon (screen right = -x here)
+    if (L.tgt) _b.copy(P3(...L.tgt)).applyMatrix4(world.matrix); else _b.set(0, 0, 2400);
+    const k = L.k, t0 = Math.min(1, k * 0.7), t1 = Math.min(1, k + 0.35);
+    const a = _a.clone().lerp(_b, t0), e = _a.clone().lerp(_b, t1), len = a.distanceTo(e);
+    b.position.copy(a); b.lookAt(e); const w = 0.34 * (1 - k * 0.5); b.scale.set(w, w, Math.max(0.01, len));
+  });
   // speed streaks
   const sp = st.speed == null ? 260 : st.speed, P = streaks.geometry.attributes.position.array;
   streaks.visible = sp > 0;
@@ -477,12 +496,23 @@ const ease3 = x => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x), lerp3 = (a, b, t
 // ============================================================
 //  frame hook, called by the game after each scene update
 // ============================================================
+// Dynamic resolution: if frames are slow for a second, draw the 3D a little smaller (the 2D text stays sharp);
+// when there is time to spare again, step back up. Stops a slow device from stuttering.
+const MAX_H = 1080; let qSlow = 0, qFast = 0;
+function adaptQuality(dt) {
+  if (dt <= 0 || dt > 0.25) return;            // skip pauses and tab switches
+  if (dt > 1 / 45) { qSlow += dt; qFast = 0; } else if (dt < 1 / 56) { qFast += dt; qSlow = Math.max(0, qSlow - dt); }
+  if (qSlow > 1 && G.quality > 0.55) { G.quality = Math.round((G.quality - 0.1) * 100) / 100; qSlow = 0; }
+  if (qFast > 4 && G.quality < 1) { G.quality = Math.min(1, Math.round((G.quality + 0.05) * 100) / 100); qFast = 0; }
+}
 G.render = (dt, view, st) => {
   if (!G.ready) return false;
   if (!view) { if (G.view) { glCanvas.style.visibility = 'hidden'; G.view = null; } return false; }
   if (G.view !== view) { glCanvas.style.visibility = 'visible'; G.view = view; }
   const gc = document.getElementById('game');
-  const w = Math.max(1, Math.round(gc.width * G.quality)), h = Math.max(1, Math.round(gc.height * G.quality));
+  adaptQuality(dt);
+  const q = Math.min(1, MAX_H / gc.height) * G.quality;   // never draw 3D taller than MAX_H pixels (a 4K TV would be 4x the work)
+  const w = Math.max(1, Math.round(gc.width * q)), h = Math.max(1, Math.round(gc.height * q));
   if (glCanvas.width !== w || glCanvas.height !== h) renderer.setSize(w, h, false);
   const r = view === 'cockpit' ? cockpitFrame(dt, st || {}) : view === 'dungeon' ? dungeon.frame(dt, st) : view === 'cabin' ? cabinFrame(dt, st || {}) : cometFrame(dt, st || {});
   r.camera.aspect = w / h; r.camera.updateProjectionMatrix();
@@ -494,12 +524,13 @@ G.render = (dt, view, st) => {
     _S.set(1, 0, 0, 0, 0, k, 0, -(1 - k), 0, 0, 1, 0, 0, 0, 0, 1);
     r.camera.projectionMatrix.premultiply(_S); r.camera.projectionMatrixInverse.copy(r.camera.projectionMatrix).invert();
     for (const o of shellParts) o.userData.vis = o.visible, o.visible = false;
+    renderer.shadowMap.needsUpdate = false;   // the cockpit's shadows are only needed for pass 2
     renderer.render(r.scene, r.world);
     for (const o of shellParts) o.visible = o.userData.vis;
-    const bg = r.scene.background; r.scene.background = null; world.visible = false; streaks.userData.vis = streaks.visible; streaks.visible = false;
-    renderer.autoClear = false; renderer.clearDepth(); renderer.render(r.scene, r.camera); renderer.autoClear = true;
-    r.scene.background = bg; world.visible = true; streaks.visible = streaks.userData.vis;
-  } else renderer.render(r.scene, r.camera);
+    const bg = r.scene.background; r.scene.background = null; world.visible = false; streaks.userData.vis = streaks.visible; streaks.visible = false; beams.visible = false;
+    renderer.autoClear = false; renderer.clearDepth(); renderer.shadowMap.needsUpdate = true; renderer.render(r.scene, r.camera); renderer.autoClear = true;
+    r.scene.background = bg; world.visible = true; streaks.visible = streaks.userData.vis; beams.visible = true;
+  } else { renderer.shadowMap.needsUpdate = true; renderer.render(r.scene, r.camera); }
   G.cam = r.world || r.camera;
   // top edge of the glare shield in game pixels: 2D Dusters are hidden below it, as if behind the dash
   if (view === 'cockpit') { r.camera.updateMatrixWorld(); const v = V(0, 1.035, 0.84).project(r.camera); G.glance = glance; G.dashTop = (1 - v.y) / 2 * 540; }
@@ -547,13 +578,21 @@ function bakeSteamship() {
     planetMaterials();
     setupCockpit();
     setupComet();
-    dungeon = setupDungeon(THREE, renderer, { canvasTex, seeded, noise3, RoundedBox: RoundedBoxGeometry });
+    dungeon = setupDungeon(THREE, renderer, { canvasTex, seeded, noise3, RoundedBox: RoundedBoxGeometry, env: new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture });
     try { G.steamship = bakeSteamship(); } catch (e) { console.warn('steamship bake', e); }
     try { const [a, b] = await Promise.all([loadImg('models/artemis-holo.png'), loadImg('models/artemis-solid.png')]); G.artemisHolo = a; G.artemisSolid = b; } catch (e) { }
     // warm up both views once so the first real frame doesn't stall
+    // build the Duster pools now (not mid-battle) and compile every shader with everything shown,
+    // so nothing has to be built or compiled the first time it appears on screen
     renderer.setSize(64, 36, false);
-    let r = cockpitFrame(0.016, { yaw: 0, pitch: 0 }); renderer.render(r.scene, r.camera);
-    r = cometFrame(0.016, {}); renderer.render(r.scene, r.camera);
+    const four = [0, 1, 2, 3].map(i => ({ x: i * 60 - 90, y: 0, z: 400, t: 0 })), sh4 = four.map(e => ({ x: e.x, y: 20, z: 300 }));
+    const all = { yaw: 0, pitch: 0, earth: { p: [0, 0, 1300], r: 900 }, moon: { p: [0, 0, 1600], r: 560 }, aurora: { p: [0, 0, 1300], scale: 1.5, boom: 0.2 }, allies: four.map(e => ({ ...e, ph: 0 })), base: { p: [0, -100, 520] }, ground: { p: [0, -120, 0] }, dusters: four, shots: sh4, lasers: [{ k: 0.3, side: 1, tgt: null }] };
+    let r = cockpitFrame(0.016, all);
+    renderer.compile(r.scene, r.camera); renderer.render(r.scene, r.camera);
+    cockpitFrame(0.016, { yaw: 0, pitch: 0 });
+    r = cometFrame(0.016, { dusters: four.map(e => ({ p: [e.x / 30, 0, -20], dir2d: 0 })) }); renderer.compile(r.scene, r.camera); renderer.render(r.scene, r.camera);
+    r = cometFrame(0.016, {});
+    if (dungeon.warm) try { dungeon.warm(); } catch (e) { console.warn('dungeon warm-up', e); }
     G.ready = true; G.readyAt = performance.now();
     if (window.onGfxReady) window.onGfxReady();
   } catch (e) {

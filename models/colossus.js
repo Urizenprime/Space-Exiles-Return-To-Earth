@@ -6,7 +6,8 @@
 //  a jaw of stone teeth, and a lava heart cracking through the chest. Sand pours off it.
 //  Faces +z, about 5 units tall, feet at y = 0.
 // ============================================================
-export function buildColossus(THREE) {
+import { mergeStatic, dropLights } from './merge.js';
+export function buildColossus(THREE, opts = {}) {
   const group = new THREE.Group();
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
   const lerp = THREE.MathUtils.lerp;
@@ -170,7 +171,7 @@ export function buildColossus(THREE) {
   for (const f of fallSrc) { const a = addFall(group, V(0, 0, 0), 1, f.w * 1.4); a.add(new THREE.Mesh(a.geometry, a.material)).rotation.y = Math.PI / 2; }
 
   // ---------- pouring sand: grains spill off the shoulders and arms and fall to the floor ----------
-  const NS = 4000, sp = new Float32Array(NS * 3), sv = [], tmp = new THREE.Vector3();
+  const NS = 2500, sp = new Float32Array(NS * 3), sv = [], tmp = new THREE.Vector3();
   const spawn = (i) => { const src = sandSrc[i % sandSrc.length]; src.getWorldPosition(tmp); group.worldToLocal(tmp);
     sv[i] = { x: tmp.x + (rnd() - 0.5) * 0.25, y: tmp.y, z: tmp.z + (rnd() - 0.5) * 0.25, vx: (rnd() - 0.5) * 0.2, vy: -rnd() * 0.5, vz: (rnd() - 0.5) * 0.2 + 0.1 }; };
   const grains = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(sp, 3)), new THREE.PointsMaterial({ color: 0xb08a58, size: 0.05, transparent: true, opacity: 0.9, depthWrite: false }));
@@ -236,5 +237,6 @@ export function buildColossus(THREE) {
       dust.geometry.attributes.position.needsUpdate = true;
     }
   }
+  mergeStatic(THREE, group); dropLights(group, opts.lights);
   return { group, update, slam, roar };
 }

@@ -276,11 +276,18 @@ class Dungeon {
     for (let i = 1; i < n; i++) if (this.solid(lerp(ax, bx, i / n), lerp(ay, by, i / n))) return false;
     return true;
   }
+  // in 3D the door slides open first ('o' = opening, still solid), then the way is clear
+  openDoor(x, y, quiet) {
+    x |= 0; y |= 0;
+    if (!quiet) Sfx.door();
+    if (!use3D()) { this.map[y][x] = '.'; return; }
+    this.map[y][x] = 'o'; (this.opening = this.opening || []).push({ x, y, t: 0.45 });
+  }
   tryOpen(x, y, auto) {
     const c = this.cell(x, y);
-    if (c === 'D') { this.map[y | 0][x | 0] = '.'; Sfx.door(); return true; }
+    if (c === 'D') { this.openDoor(x, y); return true; }
     if (c === 'L') {
-      if (this.hasKey) { this.map[y | 0][x | 0] = '.'; Sfx.door(); this.say('Keycard accepted. Careful... something big is moving in the sand down there.', 5, 'glitch'); return true; }
+      if (this.hasKey) { this.openDoor(x, y); this.say('Keycard accepted. Careful... something big is moving in the sand down there.', 5, 'glitch'); return true; }
       if (!this.flags.lockMsg || !auto) { this.flags.lockMsg = true; this.say('Locked. It needs a security keycard. Try the offices up to the east.', 5); }
     }
     if (c === 'B' && (!this.flags.sealMsg || !auto)) { this.flags.sealMsg = true; this.say("A vault door. It won't open while that thing is guarding it.", 4); }
@@ -313,6 +320,7 @@ class Dungeon {
 
   update(dt) {
     this.t += dt;
+    if (this.opening && this.opening.length) this.opening = this.opening.filter(o => { o.t -= dt; if (o.t > 0) return true; this.map[o.y][o.x] = '.'; return false; });
     if (this.msgT > 0) { this.msgT -= dt; if (this.msgT <= 0) ARTEMIS_MOOD = 'holo'; }
     this.hurt = Math.max(0, this.hurt - dt * 2.5);
     this.muzzle = Math.max(0, this.muzzle - dt * 8);
@@ -448,7 +456,7 @@ class Dungeon {
       if (e.hp <= 0) {
         e.state = 'dying'; e.dt = 0; Sfx.bigBoom(); Sfx.sand();
         this.boss = null;
-        for (let y = 0; y < this.mh; y++) for (let x = 0; x < this.mw; x++) if (this.map[y][x] === 'B') this.map[y][x] = '.';
+        for (let y = 0; y < this.mh; y++) for (let x = 0; x < this.mw; x++) if (this.map[y][x] === 'B') this.openDoor(x, y, true);
         for (const o of this.ents) if (o.kind === 'wraith' && o.hp > 0 && o.y > 10) { o.state = 'dying'; o.dt = 0; }
         this.objective = 'Grab the spare cog from the parts vault';
         this.check = { x: 16.5, y: 16.5, a: Math.PI / 2 };

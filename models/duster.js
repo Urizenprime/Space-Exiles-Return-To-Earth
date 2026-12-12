@@ -7,7 +7,8 @@
 //  mechanical eye-lens in front and a ribbed engine blowing a billowing sand-fire plume.
 //  Nose points +z, about 4.6 units long and 4.4 wide.
 // ============================================================
-export function buildDuster(THREE) {
+import { mergeStatic, dropLights } from './merge.js';
+export function buildDuster(THREE, opts = {}) {
   const group = new THREE.Group();
   const ship = new THREE.Group(); group.add(ship);
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -178,7 +179,7 @@ export function buildDuster(THREE) {
   });
   const flames = [];
   for (const [r, l] of [[0.75, 3.6], [0.45, 2.6], [0.26, 1.4]]) { const g = new THREE.ConeGeometry(r, l, 40, 1, true); g.rotateX(Math.PI / 2); g.translate(0, 0, -l / 2); const f = new THREE.Mesh(g, flameMat); f.position.set(0, 0.08, -1.82); ship.add(f); flames.push(f); }
-  const NS = 1800, sp = new Float32Array(NS * 3), sv = [];
+  const NS = 900, sp = new Float32Array(NS * 3), sv = [];
   const resetGrain = (i) => { const a = rnd() * 6.283, r = rnd() * 0.3; sv[i] = { x: Math.cos(a) * r, y: Math.sin(a) * r, z: -1.85, vx: (rnd() - 0.5) * 0.9, vy: (rnd() - 0.5) * 0.9 + 0.15, vz: -(2 + rnd() * 2.5), age: 0 }; };
   for (let i = 0; i < NS; i++) { resetGrain(i); const s = sv[i], a = rnd() * 1.5; s.age = a; s.x += s.vx * a; s.y += s.vy * a; s.z += s.vz * a; }
   const sand = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(sp, 3)), new THREE.PointsMaterial({ color: 0xffc070, size: 0.05, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false }));
@@ -212,5 +213,6 @@ export function buildDuster(THREE) {
     if (boltT >= 0) { boltT += dt; bolt.position.set(0, -0.05, 1.1 + boltT * 14); boltLight.intensity = 6; if (boltT > 1.2) { boltT = -1; bolt.visible = false; boltLight.intensity = 0; } }
     orbMat.emissiveIntensity = 2.0 * eyeK * (0.9 + Math.sin(T * 5) * 0.1); eyeLight.intensity = 3 * eyeK;
   }
+  mergeStatic(THREE, group, flames); dropLights(group, opts.lights);
   return { group, update, fire };
 }

@@ -88,7 +88,7 @@ export function setupDungeon(THREE, renderer, H) {
   });
   const M = {
     metal: new THREE.MeshStandardMaterial({ map: metalWall.map, bumpMap: metalWall.bump, bumpScale: 2.5, metalness: 0.55, roughness: 0.55 }),
-    rock: new THREE.MeshStandardMaterial({ map: rockWall.map, bumpMap: rockWall.bump, bumpScale: 6, roughness: 0.95 }),
+    rock: new THREE.MeshStandardMaterial({ map: rockWall.map, bumpMap: rockWall.bump, bumpScale: 6, roughness: 0.95, emissive: 0xffffff, emissiveMap: rockWall.map, emissiveIntensity: 0.14 }),
     floor: new THREE.MeshStandardMaterial({ map: floorMetal.map, bumpMap: floorMetal.bump, bumpScale: 2, metalness: 0.6, roughness: 0.5 }),
     sand: new THREE.MeshStandardMaterial({ map: sand.map, bumpMap: sand.bump, bumpScale: 3, roughness: 1 }),
     ceil: new THREE.MeshStandardMaterial({ map: ceilMetal.map, bumpMap: ceilMetal.bump, bumpScale: 2, metalness: 0.4, roughness: 0.7 }),
@@ -102,7 +102,7 @@ export function setupDungeon(THREE, renderer, H) {
     g.save(); g.beginPath(); g.moveTo(0, h); g.lineTo(0, h * 0.55); g.quadraticCurveTo(w * 0.3, h * 0.38, w * 0.5, h * 0.52); g.quadraticCurveTo(w * 0.75, h * 0.32, w, h * 0.45); g.lineTo(w, h); g.closePath(); g.clip();
     sandPaint(g, w, h, b); g.restore();
   });
-  M.sandRock = new THREE.MeshStandardMaterial({ map: sandRock.map, bumpMap: sandRock.bump, bumpScale: 5, roughness: 0.95 });
+  M.sandRock = new THREE.MeshStandardMaterial({ map: sandRock.map, bumpMap: sandRock.bump, bumpScale: 5, roughness: 0.95, emissive: 0xffffff, emissiveMap: sandRock.map, emissiveIntensity: 0.14 });
   // 'C' = computer bank: metal with glowing screens
   const compTex = canvasTex(512, 512, (g, w, h) => {
     g.drawImage(metalWall.map.image, 0, 0);
@@ -118,6 +118,7 @@ export function setupDungeon(THREE, renderer, H) {
     g.drawImage(compTex.image, 60, 296, 400, 22, 60, 296, 400, 22);
   });
   M.comp = new THREE.MeshStandardMaterial({ map: compTex, emissiveMap: compEm, emissive: 0xffffff, emissiveIntensity: 1.1, bumpMap: metalWall.bump, bumpScale: 2, metalness: 0.5, roughness: 0.5 });
+  M.hazard = new THREE.MeshStandardMaterial({ map: canvasTex(128, 16, (g, w, h) => { for (let i = -2; i < 12; i++) { g.fillStyle = i % 2 ? '#e7b416' : '#151515'; g.beginPath(); g.moveTo(i * 12, 0); g.lineTo(i * 12 + 12, 0); g.lineTo(i * 12 + 20, h); g.lineTo(i * 12 + 8, h); g.fill(); } }), roughness: 0.6 });
   const wallMat = { '#': M.metal, R: M.rock, S: M.sandRock, C: M.comp };
 
   // ---------------- doors ----------------
@@ -250,9 +251,11 @@ export function setupDungeon(THREE, renderer, H) {
   function build(dg) {
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0x020203);
-    scene.fog = new THREE.FogExp2(0x050506, 0.055);
+    scene.fog = new THREE.FogExp2(0x0c0907, 0.045);
+    // soft reflected light so the metal walls never go pitch black away from the lamps
+    if (H.env) { scene.environment = H.env; scene.environmentIntensity = 0.32; }
     scene.add(camera);
-    scene.add(new THREE.HemisphereLight(0x9aa8c4, 0x3a2c1c, 1.1));
+    scene.add(new THREE.HemisphereLight(0x9aa8c4, 0x5a4430, 1.6));
     if (torch) { camera.remove(torch, torch.target); torch.dispose(); }
     torch = new THREE.SpotLight(0xfff2e0, 9, 16, 0.55, 0.6, 1.4); torch.position.set(0.15, -0.05, 0); camera.add(torch); camera.add(torch.target); torch.target.position.set(0, -0.1, -1);
     const map = dg.map, mh = map.length, mw = map[0].length;
@@ -269,7 +272,7 @@ export function setupDungeon(THREE, renderer, H) {
       for (let i = 0; i < 6; i++) B.n.push(nx, 0, nz);
       B.uv.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
     };
-    const doors = [];
+    const doors = [], trim = [];
     for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) {
       const c = map[y][x];
       const open = c === '.' || isDoor(c);
@@ -279,16 +282,46 @@ export function setupDungeon(THREE, renderer, H) {
       const sides = [[0, -1, x + 1, y, x, y], [0, 1, x, y + 1, x + 1, y + 1], [-1, 0, x, y, x, y + 1], [1, 0, x + 1, y + 1, x + 1, y]];
       for (const [dx, dy, ax, az, bx, bz] of sides) {
         const nx = x + dx, ny = y + dy;
-        if (solidAt(nx, ny)) { const nc = nx < 0 || ny < 0 || nx >= mw || ny >= mh ? 'R' : map[ny][nx]; quad(wallMat[nc] || M.metal, ax, az, bx, bz, 0, isDoor(c) ? DOOR_H : h); }
+        if (solidAt(nx, ny)) {
+          const nc = nx < 0 || ny < 0 || nx >= mw || ny >= mh ? 'R' : map[ny][nx], wm = wallMat[nc] || M.metal;
+          quad(wm, ax, az, bx, bz, 0, h);
+          // metal walls get ribs, a skirting rail and a top rail so they read as thick, built walls
+          if (wm === M.metal || wm === M.comp) {
+            const dx = bx - ax, dz = bz - az, ang = Math.atan2(-dz, dx), nX = bz - az, nZ = ax - bx;
+            if ((x + y) % 2 === 0) trim.push([ax + dx * 0.04 + nX * 0.04, h / 2, az + dz * 0.04 + nZ * 0.04, ang, 0.1, h, 0.08]);
+            trim.push([(ax + bx) / 2 + nX * 0.02, 0.05, (az + bz) / 2 + nZ * 0.02, ang, 1, 0.1, 0.05]);
+            trim.push([(ax + bx) / 2 + nX * 0.03, h - 0.05, (az + bz) / 2 + nZ * 0.03, ang, 1, 0.1, 0.07]);
+          }
+        }
         else if (isDoor(map[ny] && map[ny][nx]) && h > DOOR_H) quad(M.rock, ax, az, bx, bz, DOOR_H, h);   // rock above a low door
       }
       if (isDoor(c)) {
+        // two heavy door leaves that slide apart into the walls, set in a deep frame
         const ew = !solidAt(x - 1, y) || !solidAt(x + 1, y);   // passage runs east-west
-        const d = new THREE.Mesh(new THREE.BoxGeometry(ew ? 0.12 : 1, DOOR_H, ew ? 1 : 0.12), doorMat[c]);
-        d.position.set(x + 0.5, DOOR_H / 2, y + 0.5); scene.add(d);
-        const fr = new THREE.Mesh(new THREE.BoxGeometry(ew ? 0.3 : 1.04, 0.1, ew ? 1.04 : 0.3), M.frame); fr.position.set(x + 0.5, DOOR_H - 0.05, y + 0.5); scene.add(fr);
-        doors.push({ x, y, mesh: d, open: 0 });
+        const g = new THREE.Group(); g.position.set(x + 0.5, 0, y + 0.5); if (ew) g.rotation.y = Math.PI / 2; scene.add(g);
+        const leaves = [-1, 1].map(sd => {
+          const geo = new THREE.BoxGeometry(0.5, DOOR_H, 0.16), uv = geo.attributes.uv;
+          const nz = geo.attributes.normal; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 0.5 + ((nz.getZ(i) < 0 ? -sd : sd) > 0 ? 0.5 : 0));
+          const m = new THREE.Mesh(geo, doorMat[c]); m.position.set(sd * 0.25, DOOR_H / 2, 0); g.add(m); return m;
+        });
+        // frame on both faces: posts and a lintel that stand out from the wall
+        for (const f of [-1, 1]) {
+          for (const sd of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.12, DOOR_H, 0.14), M.frame); p.position.set(sd * 0.47, DOOR_H / 2, f * 0.44); g.add(p); }
+          const l = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.14, 0.16), M.frame); l.position.set(0, DOOR_H - 0.07, f * 0.44); g.add(l);
+          const hz = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.05, 0.02), M.hazard); hz.position.set(0, DOOR_H - 0.07, f * 0.525); g.add(hz);
+        }
+        // the deep sides of the doorway
+        for (const sd of [-1, 1]) { const j = new THREE.Mesh(new THREE.BoxGeometry(0.06, DOOR_H, 0.9), M.frame); j.position.set(sd * 0.49, DOOR_H / 2, 0); g.add(j); }
+        const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 0.03), new THREE.MeshBasicMaterial({ color: 0xff3030, toneMapped: false }));
+        lamp.position.set(0.47, DOOR_H - 0.3, 0.52); g.add(lamp); const lamp2 = lamp.clone(); lamp2.material = lamp.material.clone(); lamp2.position.set(-0.47, DOOR_H - 0.3, -0.52); g.add(lamp2);
+        doors.push({ x, y, leaves, lamps: [lamp, lamp2], open: 0 });
       }
+    }
+    // all the wall trim in one draw call
+    if (trim.length) {
+      const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), M.frame, trim.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V(0, 1, 0);
+      trim.forEach(([px, py, pz, a, sx, sy, sz], i) => { q.setFromAxisAngle(up, a); m4.compose(V(px, py, pz), q, V(sx, sy, sz)); im.setMatrixAt(i, m4); });
+      scene.add(im);
     }
     for (const [mat, B] of buckets) {
       const g = new THREE.BufferGeometry();
@@ -327,15 +360,22 @@ export function setupDungeon(THREE, renderer, H) {
     lights = [];
     for (let i = 0; i < 8; i++) { const l = new THREE.PointLight(0xfff0d8, 0, 7, 1.3); scene.add(l); lights.push(l); }
     scene.add(pts);
-    level = { dg, doors, objs: new Map(), w: mw, h: mh };
+    level = { dg, doors, objs: new Map(), spare: [], w: mw, h: mh };
+    // build every character now and compile all the shaders while loading, not in the middle of play
+    for (const e of dg.ents) objFor(e);
+    const extra = []; for (let i = 0; i < 3; i++) { const o = objFor({ kind: 'wraith' }); extra.push(o); }
+    for (const o of extra) { level.objs.forEach((v, k) => { if (v === o) level.objs.delete(k); }); level.spare.push(o); }
+    try { renderer.compile(scene, camera); } catch (e) { }
+    for (const o of extra) o.g.visible = false;
   }
 
   function objFor(e) {
     let o = level.objs.get(e);
     if (o) return o;
     if (e.kind === 'boss') { const c = buildColossus(THREE); c.group.scale.setScalar(0.5); o = { kind: 'boss', m: c, g: c.group }; }
+    else if ((e.kind === 'wraith' || e.kind === 'mimic') && level.spare.length) { o = level.spare.pop(); o.last = null; o.morphFx = false; level.objs.set(e, o); return o; }
     else if (e.kind === 'wraith' || e.kind === 'mimic') {
-      const w = buildGrainwraith(THREE); w.group.scale.setScalar(0.36);
+      const w = buildGrainwraith(THREE); w.group.scale.setScalar(0.42);
       const mech = makeMechanic(); const g = new THREE.Group(); g.add(w.group, mech);
       o = { kind: 'wraith', m: w, g, mech };
     }
@@ -368,16 +408,29 @@ export function setupDungeon(THREE, renderer, H) {
     const here = V(dg.px, 1, dg.py);
     fixtures.sort((a, b) => a.p.distanceToSquared(here) - b.p.distanceToSquared(here));
     lights.forEach((l, i) => { const f = fixtures[i]; if (!f) { l.intensity = 0; return; } l.position.copy(f.p); l.color.set(f.warm ? 0xffb070 : 0xfff0d8); l.intensity = f.warm ? 5 : 3.5; l.distance = f.warm ? 11 : 8; });
-    // doors slide up into the ceiling once the logic opens them
+    // doors: the leaves slide apart once the logic opens them, and slide shut again behind you
+    // (they reopen as you or anything else comes near)
     for (const d of level.doors) {
-      const isOpen = dg.map[d.y][d.x] === '.';
-      d.open = Math.min(1, Math.max(0, d.open + (isOpen ? dt * 2.5 : -dt * 2.5)));
-      d.mesh.position.y = DOOR_H / 2 + d.open * (DOOR_H - 0.06); d.mesh.visible = d.open < 0.99;
+      const c = dg.map[d.y][d.x], unlocked = c === '.' || c === 'o';
+      const near = Math.hypot(dg.px - d.x - 0.5, dg.py - d.y - 0.5) < 2.2 || dg.ents.some(e => !e.gone && e.kind !== 'health' && e.kind !== 'key' && Math.hypot(e.x - d.x - 0.5, e.y - d.y - 0.5) < 1.3);
+      const want = unlocked && (near || c === 'o') ? 1 : 0;
+      const was = d.open;
+      d.open = Math.min(1, Math.max(0, d.open + (want ? dt * 2.2 : -dt * 1.6)));
+      if (was > 0.98 && d.open <= 0.98 && typeof Sfx !== 'undefined' && Sfx.door) Sfx.door();
+      const k = d.open * d.open * (3 - 2 * d.open);
+      d.leaves[0].position.x = -0.25 - k * 0.46; d.leaves[1].position.x = 0.25 + k * 0.46;
+      for (const l of d.leaves) l.visible = k < 0.99;
+      for (const l of d.lamps) l.material.color.set(unlocked || c === 'D' ? 0x30ff60 : 0xff3030);
     }
     // characters and pickups
     for (const e of dg.ents) {
       const o = objFor(e);
-      if (e.gone && !(o.kind && e.state === 'dying')) { o.g.visible = false; continue; }
+      if (e.gone && !(o.kind && e.state === 'dying')) {
+        o.g.visible = false;
+        // a finished Grainwraith goes back in the pool, so new ones never have to be built mid-fight
+        if (o.kind === 'wraith') { level.objs.delete(e); level.spare.push(o); }
+        continue;
+      }
       o.g.visible = true;
       o.g.position.set(e.x, 0, e.y);
       const face = Math.atan2(dg.px - e.x, dg.py - e.y);

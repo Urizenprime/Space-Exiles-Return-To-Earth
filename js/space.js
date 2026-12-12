@@ -133,6 +133,8 @@ class SpaceBattle {
     if (this.allies.length) st.allies = this.allies.map(a => ({ x: a.x, y: a.y, z: a.z, ph: a.ph }));
     st.dusters = this.enemies.map(e => ({ x: e.x, y: e.y, z: e.z, phase: e.phase, t: e.t }));
     st.shots = this.shots.map(s => ({ x: s.x, y: s.y, z: s.z }));
+    // our lasers leave the wing cannons outside the cockpit (drawn in 3D)
+    st.lasers = this.bolts.map(b => ({ k: b.t / b.dur, side: b.gun ? 1 : -1, tgt: b.tgt ? [b.tgt.x, b.tgt.y, b.tgt.z] : null }));
     return ['cockpit', st];
   }
 
@@ -171,7 +173,7 @@ class SpaceBattle {
     for (const s of this.shots) check(s, 30, 'shot');
     const gx = this.gun ? W - 210 : 210, gy = H - 150;
     const tx = bestP ? bestP.x : Cam.cx, ty = bestP ? bestP.y : Cam.cy;
-    this.bolts.push({ x0: gx, y0: gy, x1: tx, y1: ty, t: 0, dur: 0.12 });
+    this.bolts.push({ x0: gx, y0: gy, x1: tx, y1: ty, t: 0, dur: use3D() ? 0.16 : 0.12, gun: this.gun, tgt: best ? best.obj : null });
     if (!best) return;
     if (best.kind === 'shot') { best.obj.dead = true; this.parts.burst(tx, ty, 10, { colors: ['#ffb347', '#fff'], max: 120 }); Sfx.hit(); return; }
     const e = best.obj;
@@ -247,8 +249,8 @@ class SpaceBattle {
         if (p1 && p2) { ctx.strokeStyle = 'rgba(120,255,150,0.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(lerp(p1.x, p2.x, 0.6), lerp(p1.y, p2.y, 0.6)); ctx.stroke(); }
       }
     }
-    // our lasers
-    for (const b of this.bolts) {
+    // our lasers (in 3D they are drawn by the 3D view, from the wing cannons)
+    if (!g3) for (const b of this.bolts) {
       const k = b.t / b.dur;
       ctx.strokeStyle = '#ff3b3b'; ctx.lineWidth = 5 * (1 - k) + 1; ctx.shadowColor = '#ff3b3b'; ctx.shadowBlur = 12;
       ctx.beginPath(); ctx.moveTo(lerp(b.x0, b.x1, k * 0.6), lerp(b.y0, b.y1, k * 0.6)); ctx.lineTo(lerp(b.x0, b.x1, Math.min(1, k + 0.4)), lerp(b.y0, b.y1, Math.min(1, k + 0.4))); ctx.stroke();

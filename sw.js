@@ -1,8 +1,8 @@
 // Offline support for Space Exiles. Version changes whenever any game file changes.
-const CACHE = 'space-exiles-ee1b9e256302';
-const FILES = ["./", "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-192.png", "icons/icon-maskable-512.png", "index.html", "js/art.js", "js/core.js", "js/dungeon.js", "js/dungeon3d.js", "js/gfx3d.js", "js/main.js", "js/space.js", "js/story.js", "lib/addons/environments/RoomEnvironment.js", "lib/addons/geometries/RoundedBoxGeometry.js", "lib/three-LICENSE.txt", "lib/three.module.min.js", "manifest.webmanifest", "models/artemis-holo.png", "models/artemis-solid.png", "models/artemisCard.js", "models/cockpit.js", "models/colossus.js", "models/duster.js", "models/grainwraith.js", "models/redcomet.js", "models/steamship.js"];
+const CACHE = 'space-exiles-38b9fa81fa75';
+const FILES = ["./", "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-192.png", "icons/icon-maskable-512.png", "index.html", "js/art.js", "js/core.js", "js/dungeon.js", "js/dungeon3d.js", "js/gfx3d.js", "js/main.js", "js/space.js", "js/story.js", "lib/addons/environments/RoomEnvironment.js", "lib/addons/geometries/RoundedBoxGeometry.js", "lib/three-LICENSE.txt", "lib/three.module.min.js", "manifest.webmanifest", "models/artemis-holo.png", "models/artemis-solid.png", "models/artemisCard.js", "models/cockpit.js", "models/colossus.js", "models/duster.js", "models/grainwraith.js", "models/merge.js", "models/redcomet.js", "models/steamship.js"];
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(
