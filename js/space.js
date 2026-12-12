@@ -125,7 +125,7 @@ class SpaceBattle {
       yaw: Cam.yaw + (Cam.shakeX || 0) / f * 0.5, pitch: Cam.pitch + (Cam.shakeY || 0) / f * 0.5, roll: Cam.roll,
       speed: this.ended && this.white > 0 ? 60 : 260, shield: clamp(this.shield, 0, 1),
       mood: this.shield < 0.35 || o.warning || this.capHurt > 0 ? 'glitch' : (typeof ARTEMIS_MOOD !== 'undefined' ? ARTEMIS_MOOD : 'holo'),
-      mode: 0,
+      mode: 0, glance: !this.ended && Input.held('glance'),
     };
     if (o.planet === 'earth') st.earth = { p: [-150, -700, 1300], r: 900 };
     if (o.planet === 'moon') st.moon = { p: [700, -420, 1600], r: 560 };
@@ -261,7 +261,7 @@ class SpaceBattle {
     const t = this.t;
     this.drawWorld();
     // crosshair
-    if (!this.ended) {
+    if (!this.ended && !(use3D() && GFX.glance > 0.3)) {   // no crosshair while glancing down at the consoles
       ctx.strokeStyle = '#ff5a5a'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(Cam.cx, Cam.cy, 20, 0, 7); ctx.moveTo(Cam.cx - 34, Cam.cy); ctx.lineTo(Cam.cx - 12, Cam.cy); ctx.moveTo(Cam.cx + 12, Cam.cy); ctx.lineTo(Cam.cx + 34, Cam.cy);
       ctx.moveTo(Cam.cx, Cam.cy - 34); ctx.lineTo(Cam.cx, Cam.cy - 12); ctx.moveTo(Cam.cx, Cam.cy + 12); ctx.lineTo(Cam.cx, Cam.cy + 34); ctx.stroke();
@@ -285,9 +285,9 @@ class SpaceBattle {
       ctx.globalAlpha = a;
       const pad = Input.lastDevice === 'pad';
       const lines = pad
-        ? [Input.btn('move') + ' steer', Input.btn('fire') + ' fire lasers', Input.btn('boost') + ' barrel roll (dodge)']
-        : [Input.btn('look') + ' or ' + Input.btn('move') + ' steer', Input.btn('fire') + ' fire lasers', Input.btn('boost') + ' barrel roll (dodge)'];
-      panel(20, 170, 330, 130, { stroke: '#ffd04a' });
+        ? [Input.btn('move') + ' steer', Input.btn('fire') + ' fire lasers', Input.btn('boost') + ' barrel roll (dodge)', 'Hold ' + Input.btn('glance') + ' look at consoles']
+        : [Input.btn('look') + ' or ' + Input.btn('move') + ' steer', Input.btn('fire') + ' fire lasers', Input.btn('boost') + ' barrel roll (dodge)', 'Hold ' + Input.btn('glance') + ' look at consoles'];
+      panel(20, 170, 330, 166, { stroke: '#ffd04a' });
       lines.forEach((l, i) => text(l, 38, 184 + i * 36, { max: 296, size: 22, color: '#ffe9a8' }));
       ctx.globalAlpha = 1;
     }

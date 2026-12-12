@@ -52,6 +52,7 @@ const KEYMAP = {
   boost: ['ShiftLeft', 'ShiftRight'],
   pause: ['Escape', 'KeyP'],
   skip: ['Tab'],
+  glance: ['KeyQ', 'KeyC'],   // hold: look down at the cockpit consoles
 };
 // Standard gamepad layout: 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 LT, 7 RT, 8 View, 9 Menu, 12-15 d-pad
 // 100-103: left stick pushed up/down/left/right (for menus)
@@ -59,6 +60,7 @@ const PADMAP = {
   confirm: [0], back: [1],
   up: [12, 100], down: [13, 101], left: [14, 102], right: [15, 103],
   fire: [7, 5], use: [0, 2], transform: [3], boost: [4, 6], pause: [9], skip: [8],
+  glance: [5, 13],   // RB or d-pad down
 };
 
 const Input = {
@@ -97,6 +99,7 @@ const Input = {
     if ((KEYMAP[a] || []).some(k => this.keys[k])) return true;
     if ((PADMAP[a] || []).some(i => this.pad[i])) return true;
     if (a === 'fire' && this.mouse.down) return true;
+    if (a === 'glance' && this.mouse.right) return true;
     return false;
   },
   pressed(a) {
@@ -147,11 +150,13 @@ document.addEventListener('mousemove', e => {
 canvas.addEventListener('mousedown', e => {
   mousePos(e); Input.lastDevice = 'kb'; Sfx.init();
   if (e.button === 0) { Input.mouse.down = true; Input.mouse.clicked = true; }
+  if (e.button === 2) Input.mouse.right = true;
   if (Input.wantLock && !Input.locked && canvas.requestPointerLock) {
     try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (err) { }
   }
 });
-addEventListener('mouseup', e => { if (e.button === 0) Input.mouse.down = false; });
+addEventListener('mouseup', e => { if (e.button === 0) Input.mouse.down = false; if (e.button === 2) Input.mouse.right = false; });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('pointerlockchange', () => { Input.locked = document.pointerLockElement === canvas; });
 addEventListener('gamepadconnected', () => { Input.lastDevice = 'pad'; Sfx.init(); });
@@ -279,8 +284,8 @@ function textWithIcons(str, x, y, o, size, weight) {
   ctx.restore();
 }
 // ---- button icons (our own drawings, in the style of each controller) ----
-const KB_LABEL = { confirm: 'Enter', use: 'E', transform: 'T', boost: 'Shift', back: 'Esc', pause: 'Esc', fire: 'mouse', move: 'WASD', look: 'mouse-move' };
-const PAD_BTN = { confirm: 'S', use: 'S', back: 'E', transform: 'N', boost: 'LB', fire: 'RT', pause: 'MENU', move: 'LS', look: 'RS' };
+const KB_LABEL = { glance: 'Q', confirm: 'Enter', use: 'E', transform: 'T', boost: 'Shift', back: 'Esc', pause: 'Esc', fire: 'mouse', move: 'WASD', look: 'mouse-move' };
+const PAD_BTN = { glance: 'RB', confirm: 'S', use: 'S', back: 'E', transform: 'N', boost: 'LB', fire: 'RT', pause: 'MENU', move: 'LS', look: 'RS' };
 function iconSpec(tok) {
   let dev = '', a = tok; const i = tok.indexOf(':'); if (i > 0) { dev = tok.slice(0, i); a = tok.slice(i + 1); }
   const pad = dev ? dev === 'p' : Input.lastDevice === 'pad';

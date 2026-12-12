@@ -76,13 +76,13 @@ SCENES.controls = () => {
     ctx.fillStyle = '#05060c'; ctx.fillRect(0, 0, W, H);
     text('CONTROLS', W / 2, 30, { size: 44, align: 'center', color: '#ff3b3b' });
     const col = (x, title, rows) => {
-      panel(x, 100, 420, 360, { stroke: '#ffd04a' });
+      panel(x, 100, 420, 384, { stroke: '#ffd04a' });
       text(title, x + 20, 116, { max: 380, size: 26, color: '#ffd04a' });
-      rows.forEach(([a, b], i) => { text(a, x + 20, 160 + i * 40, { max: 170, size: 21, color: '#6ef3ff' }); text(b, x + 400, 160 + i * 40, { max: 200, size: 21, align: 'right', weight: 'normal' }); });
+      rows.forEach(([a, b], i) => { text(a, x + 20, 156 + i * 39, { max: 170, size: 21, color: '#6ef3ff' }); text(b, x + 400, 156 + i * 39, { max: 200, size: 21, align: 'right', weight: 'normal' }); });
     };
     const k = a => Input.btn(a, 'k'), p = a => Input.btn(a, 'p');
-    col(50, 'Keyboard + Mouse', [[k('move'), 'move / steer'], [k('look'), 'look / aim'], [k('fire') + ' ' + Input.btn('Space', 'k'), 'fire'], [k('use') + ' ' + k('confirm'), 'use / talk'], [k('boost'), 'barrel roll'], [k('transform'), 'transform'], [k('pause'), 'pause menu']]);
-    col(490, Input.padType === 'ps' ? 'Controller (PlayStation)' : 'Controller', [[p('move'), 'move / steer'], [p('look'), 'look / aim'], [p('fire'), 'fire'], [p('use'), 'use / talk'], [p('boost'), 'barrel roll'], [p('transform'), 'transform'], [p('pause'), 'pause menu']]);
+    col(50, 'Keyboard + Mouse', [[k('move'), 'move / steer'], [k('look'), 'look / aim'], [k('fire') + ' ' + Input.btn('Space', 'k'), 'fire'], [k('use') + ' ' + k('confirm'), 'use / talk'], [k('boost'), 'barrel roll'], [k('transform'), 'transform'], [k('glance') + ' ' + Input.btn('Right click', 'k'), 'look at consoles'], [k('pause'), 'pause menu']]);
+    col(490, Input.padType === 'ps' ? 'Controller (PlayStation)' : 'Controller', [[p('move'), 'move / steer'], [p('look'), 'look / aim'], [p('fire'), 'fire'], [p('use'), 'use / talk'], [p('boost'), 'barrel roll'], [p('transform'), 'transform'], [p('glance'), 'look at consoles'], [p('pause'), 'pause menu']]);
     text('Press ' + Input.btn('confirm') + ' to go back', W / 2, H - 50, { size: 22, align: 'center', color: '#ffd04a' });
   };
   return s;

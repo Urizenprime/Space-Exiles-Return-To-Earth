@@ -207,7 +207,7 @@ function syncShots(pool, shots, toV, size) {
 // ============================================================
 //  VIEW 1: COCKPIT (space battles, landing, fly-out)
 // ============================================================
-let cDusters, xDusters;
+let cDusters, xDusters, shellParts, worldCam, glance = 0;
 let cockpit, world, earth, moon, aurora, allies = [], streaks, boom, boomLight, landDomes, ground;
 function setupCockpit() {
   cockpit = buildCockpit(THREE, renderer);
@@ -215,6 +215,12 @@ function setupCockpit() {
   // the cockpit model ships with its own Earth; the game places its own planets
   sc.traverse(o => { if (o.isMesh && o.geometry && o.geometry.parameters && o.geometry.parameters.radius >= 200) o.visible = false; });
   sc.background = starfield();
+  // Two cameras, the way many cockpit games do it: space and the fighters are drawn by a "world" camera
+  // that looks straight ahead with a normal field of view, then the cockpit is drawn on top by its own
+  // wide camera that sits it low on the screen. Holding the glance button tips the cockpit camera down
+  // to read the consoles. shellParts = the cockpit's own meshes (its lights stay on for both passes).
+  shellParts = sc.children.filter(o => !o.isLight);
+  worldCam = new THREE.PerspectiveCamera(WORLD_FOV, 16 / 9, 0.5, 6000);
   world = new THREE.Group(); world.matrixAutoUpdate = false; sc.add(world);
   earth = makeEarth(1); world.add(earth);
   moon = makeMoon(1); world.add(moon);
@@ -261,12 +267,14 @@ function setupCockpit() {
   ground = new THREE.Mesh(gg, new THREE.MeshStandardMaterial({ map: gmap, bumpMap: gbump, bumpScale: 4, color: 0x8c8c88, roughness: 1 }));
   ground.visible = false; world.add(ground);
 }
-let EYE_LIFT = 0.12, EYE_BACK = 0.15, COCKPIT_FOV = 84, EYE_TILT = 0.22;   // Ryan: a wider view that shows both side consoles
+let EYE_LIFT = 0.12, EYE_BACK = 0.15, COCKPIT_FOV = 84, EYE_TILT = 0.22, GLANCE_TILT = 0.34, WORLD_FOV = 68, SQUASH = 0.72;   // Ryan: a wider view that shows both side consoles
+const _S = new THREE.Matrix4(), _T = new THREE.Matrix4();
 const _F = new THREE.Matrix4().makeScale(-1, 1, 1), _M = new THREE.Matrix4(), _Y = new THREE.Matrix4(), _P = new THREE.Matrix4(), _Z = new THREE.Matrix4();
 // 2D game coordinates (x right, y up, z ahead) -> the 3D cockpit scene (x is mirrored)
 const P3 = (x, y, z) => V(-x, y, z);
 function cockpitFrame(dt, st) {
   const sc = cockpit.scene;
+  glance += ((st.glance ? 1 : 0) - glance) * Math.min(1, dt * 6);
   // the world turns around the ship to match the 2D camera (yaw, pitch, roll)
   const cy = Math.cos(st.yaw || 0), sy = Math.sin(st.yaw || 0), cp = Math.cos(st.pitch || 0), sp2 = Math.sin(st.pitch || 0);
   _Y.set(cy, 0, -sy, 0, 0, 1, 0, 0, sy, 0, cy, 0, 0, 0, 0, 1);
@@ -305,11 +313,12 @@ function cockpitFrame(dt, st) {
   streaks.geometry.attributes.position.needsUpdate = true;
   if (st.mood) cockpit.setMood(st.mood);
   if (st.shield != null) { const s = st.shield; cockpit.setShields(s, s, s, s); }
-  cockpit.update(Math.max(dt, 1 / 120), st.mode || 0, { yaw: 0, pitch: -EYE_TILT, stickX: st.stickX || 0, stickY: st.stickY || 0 });
+  cockpit.update(Math.max(dt, 1 / 120), st.mode || 0, { yaw: 0, pitch: -(EYE_TILT + (GLANCE_TILT - EYE_TILT) * ease3(glance)), stickX: st.stickX || 0, stickY: st.stickY || 0 });
   // in the game the pilot sits a little higher than in the Model Lab, so the dash sits lower and more of space shows
   cockpit.camera.position.y += EYE_LIFT; cockpit.camera.position.z -= EYE_BACK;
+  worldCam.position.copy(cockpit.camera.position); worldCam.rotation.set(0, Math.PI, 0); worldCam.fov = WORLD_FOV;
   cockpit.camera.fov = COCKPIT_FOV;
-  return { scene: sc, camera: cockpit.camera };
+  return { scene: sc, camera: cockpit.camera, world: worldCam };
 }
 
 // ============================================================
@@ -477,10 +486,23 @@ G.render = (dt, view, st) => {
   if (glCanvas.width !== w || glCanvas.height !== h) renderer.setSize(w, h, false);
   const r = view === 'cockpit' ? cockpitFrame(dt, st || {}) : view === 'dungeon' ? dungeon.frame(dt, st) : view === 'cabin' ? cabinFrame(dt, st || {}) : cometFrame(dt, st || {});
   r.camera.aspect = w / h; r.camera.updateProjectionMatrix();
-  renderer.render(r.scene, r.camera);
-  G.cam = r.camera;
+  if (r.world) {
+    // pass 1: space, planets, ships (no cockpit)   pass 2: the cockpit on top
+    r.world.aspect = w / h; r.world.updateProjectionMatrix();
+    // squash the cockpit picture down towards the bottom of the screen (k < 1): it all stays in view but takes less height
+    const k = SQUASH + (1 - SQUASH) * ease3(glance);   // glancing down shows the consoles full size
+    _S.set(1, 0, 0, 0, 0, k, 0, -(1 - k), 0, 0, 1, 0, 0, 0, 0, 1);
+    r.camera.projectionMatrix.premultiply(_S); r.camera.projectionMatrixInverse.copy(r.camera.projectionMatrix).invert();
+    for (const o of shellParts) o.userData.vis = o.visible, o.visible = false;
+    renderer.render(r.scene, r.world);
+    for (const o of shellParts) o.visible = o.userData.vis;
+    const bg = r.scene.background; r.scene.background = null; world.visible = false; streaks.userData.vis = streaks.visible; streaks.visible = false;
+    renderer.autoClear = false; renderer.clearDepth(); renderer.render(r.scene, r.camera); renderer.autoClear = true;
+    r.scene.background = bg; world.visible = true; streaks.visible = streaks.userData.vis;
+  } else renderer.render(r.scene, r.camera);
+  G.cam = r.world || r.camera;
   // top edge of the glare shield in game pixels: 2D Dusters are hidden below it, as if behind the dash
-  if (view === 'cockpit') { r.camera.updateMatrixWorld(); const v = V(0, 1.035, 0.84).project(r.camera); G.dashTop = (1 - v.y) / 2 * 540; }
+  if (view === 'cockpit') { r.camera.updateMatrixWorld(); const v = V(0, 1.035, 0.84).project(r.camera); G.glance = glance; G.dashTop = (1 - v.y) / 2 * 540; }
   G.aspect = w / h;
   return true;
 };
@@ -492,10 +514,10 @@ G.project = (x, y, z) => {
   return { x: (v.x + 1) / 2 * gw, y: (1 - v.y) / 2 * 540, z: -d };
 };
 // the focal length in game pixels (540 tall), so 2D drawings line up with the 3D cockpit view
-G.tune = (l, b, f, t) => { EYE_LIFT = l; EYE_BACK = b; COCKPIT_FOV = f; EYE_TILT = t; };
+G.tune = (l, b, f, t, g, wf, k = 1) => { EYE_LIFT = l; EYE_BACK = b; COCKPIT_FOV = f; EYE_TILT = t; GLANCE_TILT = g; WORLD_FOV = wf; SQUASH = k; };
 // where straight ahead lands on screen (game pixels): the camera looks a little down so the side consoles show
-G.cockpitCY = () => 270 - G.cockpitFocal() * Math.tan(EYE_TILT);
-G.cockpitFocal = () => 270 / Math.tan(THREE.MathUtils.degToRad(COCKPIT_FOV / 2));
+G.cockpitCY = () => 270;   // the world camera always looks straight ahead
+G.cockpitFocal = () => 270 / Math.tan(THREE.MathUtils.degToRad(WORLD_FOV / 2));
 
 // Dad's steamship and Artemis's pictures, for the 2D scenes
 function loadImg(src) { return new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; }); }

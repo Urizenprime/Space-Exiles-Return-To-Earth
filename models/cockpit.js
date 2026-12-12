@@ -90,7 +90,8 @@ export function buildCockpit(THREE, renderer) {
   glass.scale.set(C.rx, C.ry, C.rz); glass.position.set(C.cx, C.cy, C.cz); scene.add(glass);
   const onCanopy = (a, dz, k = 0.985) => { const q = Math.sqrt(Math.max(0, 1 - (dz / C.rz) ** 2)); return new THREE.Vector3(Math.cos(a) * C.rx * q * k, C.cy + Math.sin(a) * C.ry * q * k, C.cz + dz); };
   const tube = (pts, r, mat) => mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 64, r, 8), mat);
-  { const p = []; for (let t = -0.85; t <= 0.1; t += 0.04) p.push(onCanopy(Math.PI / 2, t * C.rz)); tube(p, 0.03, M.frame); }
+  // centre canopy spine: left out in the game build, it sat right over the crosshair (Ryan: more view of space)
+  // { const p = []; for (let t = -0.85; t <= 0.1; t += 0.04) p.push(onCanopy(Math.PI / 2, t * C.rz)); tube(p, 0.03, M.frame); }
   for (const [dz, r] of [[1.75, 0.05], [0.2, 0.05], [-1.2, 0.05]]) {
     const p = []; for (let a = 0.02; a <= Math.PI - 0.02; a += 0.06) p.push(onCanopy(a, dz)); tube(p, r, M.frame);
     if (dz === 1.75) { const q = []; for (let a = 0.05; a <= Math.PI - 0.05; a += 0.06) q.push(onCanopy(a, dz - 0.06, 0.97)); tube(q, 0.008, M.trim); }
