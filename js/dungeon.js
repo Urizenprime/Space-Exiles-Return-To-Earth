@@ -351,7 +351,7 @@ class Dungeon {
 
     // ---- area triggers ----
     if (!this.flags.arena && this.py > 10.2 && this.py < 18) {
-      this.flags.arena = true; this.check = { x: 16.5, y: 8.5, a: Math.PI / 2 };
+      this.flags.arena = true; this.check = { x: 16.5, y: 8.5, a: Math.PI / 2 }; this.objective = 'Defeat the Dune Colossus';
       if (this.boss) { this.boss.state = 'roar'; this.boss.t = 0; }
       this.say('The sand is rising... That is NOT a sand dune. Hit its glowing core!', 6, 'glitch');
       Sfx.sand(); Sfx.bigBoom();
@@ -429,6 +429,11 @@ class Dungeon {
   }
   updateBoss(e, dt, d, dx, dy) {
     if (e.state === 'sleep') return;
+    this.bossMove(e, dt, d, dx, dy);
+    // the Colossus is huge: keep its whole body inside the sand arena, away from the walls and the doors
+    const R = 1.1; e.x = clamp(e.x, 1 + R, this.mw - 1 - R); e.y = clamp(e.y, 10 + R, 18 - R);
+  }
+  bossMove(e, dt, d, dx, dy) {
     if (e.state === 'roar') { if (e.t > 1.5) { e.state = 'chase'; e.cd = 1; } return; }
     if (e.state === 'storm') {
       e.st += dt;
