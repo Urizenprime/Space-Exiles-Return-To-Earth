@@ -574,29 +574,36 @@ function bakeSteamship() {
 
 (async () => {
   if (!renderer) return;
+  const pause = () => new Promise(r => setTimeout(r, 0));   // let the page keep drawing between the big steps
   try {
-    planetMaterials();
-    setupCockpit();
-    setupComet();
-    dungeon = setupDungeon(THREE, renderer, { canvasTex, seeded, noise3, RoundedBox: RoundedBoxGeometry, env: new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture });
-    try { G.steamship = bakeSteamship(); } catch (e) { console.warn('steamship bake', e); }
-    try { const [a, b] = await Promise.all([loadImg('models/artemis-holo.png'), loadImg('models/artemis-solid.png')]); G.artemisHolo = a; G.artemisSolid = b; } catch (e) { }
-    // warm up both views once so the first real frame doesn't stall
-    // build the Duster pools now (not mid-battle) and compile every shader with everything shown,
-    // so nothing has to be built or compiled the first time it appears on screen
-    renderer.setSize(64, 36, false);
+    // 1) just what the title screen needs: the Red Comet view. Show it as soon as it is ready.
+    planetMaterials(); await pause();
+    setupComet(); await pause();
     const four = [0, 1, 2, 3].map(i => ({ x: i * 60 - 90, y: 0, z: 400, t: 0 })), sh4 = four.map(e => ({ x: e.x, y: 20, z: 300 }));
-    const all = { yaw: 0, pitch: 0, earth: { p: [0, 0, 1300], r: 900 }, moon: { p: [0, 0, 1600], r: 560 }, aurora: { p: [0, 0, 1300], scale: 1.5, boom: 0.2 }, allies: four.map(e => ({ ...e, ph: 0 })), base: { p: [0, -100, 520] }, ground: { p: [0, -120, 0] }, dusters: four, shots: sh4, lasers: [{ k: 0.3, side: 1, tgt: null }] };
-    let r = cockpitFrame(0.016, all);
-    renderer.compile(r.scene, r.camera); renderer.render(r.scene, r.camera);
-    cockpitFrame(0.016, { yaw: 0, pitch: 0 });
-    r = cometFrame(0.016, { dusters: four.map(e => ({ p: [e.x / 30, 0, -20], dir2d: 0 })) }); renderer.compile(r.scene, r.camera); renderer.render(r.scene, r.camera);
-    r = cometFrame(0.016, {});
-    if (dungeon.warm) try { dungeon.warm(); } catch (e) { console.warn('dungeon warm-up', e); }
+    renderer.setSize(64, 36, false);
+    let r = cometFrame(0.016, {});
+    try { await renderer.compileAsync(r.scene, r.camera); } catch (e) { }
+    renderer.render(r.scene, r.camera);
+    // 2) the rest (cockpit, moon base, pictures) before the player can reach them
+    setupCockpit(); await pause();
+    dungeon = setupDungeon(THREE, renderer, { canvasTex, seeded, noise3, RoundedBox: RoundedBoxGeometry, env: new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture }); await pause();
+    try { G.steamship = bakeSteamship(); } catch (e) { console.warn('steamship bake', e); }
     G.ready = true; G.readyAt = performance.now();
     if (window.onGfxReady) window.onGfxReady();
+    try { const [a, b] = await Promise.all([loadImg('models/artemis-holo.png'), loadImg('models/artemis-solid.png')]); G.artemisHolo = a; G.artemisSolid = b; } catch (e) { }
+    // 3) in the background: build the Duster pools and compile every shader with everything shown,
+    // so nothing has to be built or compiled the first time it appears in a battle
+    try {
+      const all = { yaw: 0, pitch: 0, earth: { p: [0, 0, 1300], r: 900 }, moon: { p: [0, 0, 1600], r: 560 }, aurora: { p: [0, 0, 1300], scale: 1.5, boom: 0.2 }, allies: four.map(e => ({ ...e, ph: 0 })), base: { p: [0, -100, 520] }, ground: { p: [0, -120, 0] }, dusters: four, shots: sh4, lasers: [{ k: 0.3, side: 1, tgt: null }] };
+      r = cockpitFrame(0.016, all); await renderer.compileAsync(r.scene, r.camera);
+      if (G.view !== 'cockpit') cockpitFrame(0.016, { yaw: 0, pitch: 0 });
+      r = cometFrame(0.016, { dusters: four.map(e => ({ p: [e.x / 30, 0, -20], dir2d: 0 })) }); await renderer.compileAsync(r.scene, r.camera);
+      xDusters.list.forEach(d => d.group.visible = false);
+      G.warm = true;
+    } catch (e) { console.warn('3D warm-up', e); }
   } catch (e) {
     console.error('3D failed, using 2D art', e);
     G.error = String(e && e.message || e);
+    try { localStorage.setItem('se-3d-error', G.error); } catch (e2) { }
   }
 })();

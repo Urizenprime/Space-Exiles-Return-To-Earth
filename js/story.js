@@ -52,7 +52,7 @@ SCENES.title = () => {
     }];
   };
   s.draw = () => {
-    if (gfxLoading()) { ctx.fillStyle = '#02030a'; ctx.fillRect(0, 0, W, H); }   // black until the 3D ship is ready
+    if (gfxLoading()) { ctx.fillStyle = '#02030a'; ctx.fillRect(0, 0, W, H); if (performance.now() > 1500) text('Loading 3D' + '.'.repeat(1 + ((performance.now() / 400) | 0) % 3), 250, 280, { size: 18, align: 'center', color: '#55667a' }); }   // black until the 3D ship is ready
     else if (!use3D()) {
     ctx.fillStyle = '#02030a'; ctx.fillRect(0, 0, W, H);
     drawStars(s.t);
@@ -64,6 +64,7 @@ SCENES.title = () => {
     text('RETURN TO EARTH', W / 2 + 140, 104, { size: 30, align: 'center', color: '#ffffff' });
     text('Quest 1: The Broken Cog', W / 2 + 140, 146, { size: 22, align: 'center', color: '#ffd9a0' });
     s.menu.draw(W / 2 + 140, 190);
+    if (window.GFX && GFX.error) text('3D view unavailable on this device (' + GFX.error + ')', W / 2, H - 14, { max: W - 60, size: 12, align: 'center', color: '#556070' });
     text('Plays with keyboard + mouse or a controller.  Full screen: F11', W / 2, H - 34, { max: W - 60, size: 18, align: 'center', color: '#8899aa' });
   };
   return s;
