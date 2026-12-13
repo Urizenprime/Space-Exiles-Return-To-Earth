@@ -57,7 +57,7 @@ SCENES.title = () => {
     ctx.fillStyle = '#02030a'; ctx.fillRect(0, 0, W, H);
     drawStars(s.t);
     drawEarth(760, 470, 260, 0.15 + 0.1 * Math.sin(s.t * 0.2), s.t);
-    drawRedComet(250, 290 + Math.sin(s.t) * 8, 1.05, 0, s.t, 0.8 + 0.2 * Math.sin(s.t * 20));
+    // (the old flat 2D Red Comet is gone from the title: only the 3D ship is ever shown here)
     }
     if (use3D() && GFX.readyAt) { const f = 1 - (performance.now() - GFX.readyAt) / 700; if (f > 0) { ctx.fillStyle = `rgba(2,3,10,${f})`; ctx.fillRect(0, 0, W, H); } }   // fade the 3D in
     text('SPACE EXILES', W / 2 + 140, 30, { size: 68, align: 'center', color: '#ff3b3b' });
