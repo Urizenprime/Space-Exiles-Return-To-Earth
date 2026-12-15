@@ -268,9 +268,10 @@ export function setupDungeon(THREE, renderer, H) {
       if (!buckets.has(mat)) buckets.set(mat, { p: [], n: [], uv: [] });
       const B = buckets.get(mat), nx = bz - az, nz = ax - bx;   // normal points into the room
       const u0 = (ax + az) % 64, u1 = u0 + 1, v0 = y0 / LOW, v1 = y1 / LOW;
-      B.p.push(ax, y0, az, bx, y0, bz, bx, y1, bz, ax, y0, az, bx, y1, bz, ax, y1, az);
+      // wound so the front face looks into the room (the old winding faced the rock, so walls showed as holes)
+      B.p.push(ax, y0, az, bx, y1, bz, bx, y0, bz, ax, y0, az, ax, y1, az, bx, y1, bz);
       for (let i = 0; i < 6; i++) B.n.push(nx, 0, nz);
-      B.uv.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
+      B.uv.push(u1, v0, u0, v1, u0, v0, u1, v0, u1, v1, u0, v1);
     };
     const doors = [], trim = [];
     for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) {
@@ -360,11 +361,14 @@ export function setupDungeon(THREE, renderer, H) {
     lights = [];
     for (let i = 0; i < 8; i++) { const l = new THREE.PointLight(0xfff0d8, 0, 7, 1.3); scene.add(l); lights.push(l); }
     scene.add(pts);
-    level = { dg, doors, objs: new Map(), spare: [], w: mw, h: mh };
+    level = { dg, doors, objs: new Map(), spare: [], w: mw, h: mh }; window.__dl = level; window.__sc = scene;
     // build every character now and compile all the shaders while loading, not in the middle of play
     for (const e of dg.ents) objFor(e);
     const extra = []; for (let i = 0; i < 3; i++) { const o = objFor({ kind: 'wraith' }); extra.push(o); }
     for (const o of extra) { level.objs.forEach((v, k) => { if (v === o) level.objs.delete(k); }); level.spare.push(o); }
+    // the rigged models arrive a moment after they are made: compile again once they are all in
+    const sc0 = scene, rs = []; level.objs.forEach(o => { if (o.m && o.m.ready) rs.push(o.m.ready); });
+    Promise.all(rs).then(() => { if (scene !== sc0) return; const hid = extra.filter(o => !o.g.visible); hid.forEach(o => o.g.visible = true); try { renderer.compile(scene, camera); } catch (e) { } hid.forEach(o => o.g.visible = false); }).catch(() => { });
     try { renderer.compile(scene, camera); } catch (e) { }
     for (const o of extra) o.g.visible = false;
   }
@@ -372,10 +376,10 @@ export function setupDungeon(THREE, renderer, H) {
   function objFor(e) {
     let o = level.objs.get(e);
     if (o) return o;
-    if (e.kind === 'boss') { const c = buildColossus(THREE); c.group.scale.setScalar(0.5); o = { kind: 'boss', m: c, g: c.group }; }
-    else if ((e.kind === 'wraith' || e.kind === 'mimic') && level.spare.length) { o = level.spare.pop(); o.last = null; o.morphFx = false; level.objs.set(e, o); return o; }
+    if (e.kind === 'boss') { const c = buildColossus(THREE, { ground: 'moon' }); c.group.scale.setScalar(0.5); o = { kind: 'boss', m: c, g: c.group }; }
+    else if ((e.kind === 'wraith' || e.kind === 'mimic') && level.spare.length) { o = level.spare.pop(); o.last = null; o.morphFx = false; o.deadT = null; o.moving = false; o.flash = 0; o.atk = false; o.m.setAttack(false); o.m.setMove(false); o.m.play('Idle', { fade: 0 }); level.objs.set(e, o); return o; }
     else if (e.kind === 'wraith' || e.kind === 'mimic') {
-      const w = buildGrainwraith(THREE); w.group.scale.setScalar(0.42);
+      const w = buildGrainwraith(THREE, { ground: 'moon' }); w.group.scale.setScalar(0.42);
       const mech = makeMechanic(); const g = new THREE.Group(); g.add(w.group, mech);
       o = { kind: 'wraith', m: w, g, mech };
     }
@@ -425,13 +429,23 @@ export function setupDungeon(THREE, renderer, H) {
     // characters and pickups
     for (const e of dg.ents) {
       const o = objFor(e);
-      if (e.gone && !(o.kind && e.state === 'dying')) {
+      // characters stay on screen after the game logic is done with them, so their death moves can play out
+      if (o.kind && e.state === 'dying') o.deadT = (o.deadT || 0) + dt;
+      const deathLen = o.kind === 'boss' ? 4.2 : 1.8;
+      if (e.gone && !(o.kind && e.state === 'dying' && o.deadT < deathLen)) {
         o.g.visible = false;
         // a finished Grainwraith goes back in the pool, so new ones never have to be built mid-fight
         if (o.kind === 'wraith') { level.objs.delete(e); level.spare.push(o); }
         continue;
       }
       o.g.visible = true;
+      // walking / hit reactions from the rigged models
+      if (o.kind) {
+        const mv = o.px != null && Math.hypot(e.x - o.px, e.y - o.py) / Math.max(dt, 1e-3) > 0.15;
+        o.px = e.x; o.py = e.y;
+        if (mv !== !!o.moving && e.state !== 'dying') { o.moving = mv; if (o.kind === 'wraith') o.m.setMove(mv); else if (o.m.walk) o.m.walk(mv); }
+        const fl = e.flash || 0; if (fl > (o.flash || 0) + 0.3 && e.state !== 'dying') o.m.hit(); o.flash = fl;
+      }
       o.g.position.set(e.x, 0, e.y);
       const face = Math.atan2(dg.px - e.x, dg.py - e.y);
       if (e.kind === 'health') { o.g.rotation.y = t * 0.6; }
@@ -449,8 +463,8 @@ export function setupDungeon(THREE, renderer, H) {
         if (e.state === 'scatter' && o.last !== 'scatter') { o.m.scatter(); burst(e.x, 0.4, e.y, 160, 0.8); }
         if (e.state === 'scatter') { swirl(e.x, e.y, 0.3, 6, 0.9); o.m.group.visible = false; }
         if (e.state === 'reform' && o.last !== 'reform') burst(e.x, 0.1, e.y, 100, 0.6, 0.4);
-        if (e.state === 'dying') { if (o.last !== 'dying') { burst(e.x, 0.4, e.y, 260, 1); o.m.scatter(); } o.g.visible = e.dt < 0.25; }
-        o.m.setAttack((e.atk || 0) > 0);
+        if (e.state === 'dying') { if (o.last !== 'dying') { burst(e.x, 0.4, e.y, 200, 0.8); o.m.die(); } }
+        { const at = (e.atk || 0) > 0 && e.state !== 'dying'; if (at !== !!o.atk && e.state !== 'dying') { o.atk = at; o.m.setAttack(at); } }
         o.m.update(dt);
         o.last = e.state;
       } else if (o.kind === 'boss') {
@@ -458,7 +472,7 @@ export function setupDungeon(THREE, renderer, H) {
         if (e.state === 'sleep') { o.g.position.y = -2.6; swirl(e.x, e.y, 0.9, 1, 0.3); }
         else if (e.state === 'roar') { if (o.last !== 'roar') { o.m.roar(); burst(e.x, 0, e.y, 400, 2.2, 1.5); } o.g.position.y = -2.6 + Math.min(1, e.t / 1.5) * 2.6; swirl(e.x, e.y, 1.4, 8, 2); }
         else if (e.state === 'storm') { if (o.last !== 'storm') burst(e.x, 0.8, e.y, 300, 2); o.g.visible = false; swirl(e.x, e.y, 1.3, 26, 2.6); }
-        else if (e.state === 'dying') { if (o.last !== 'dying') { burst(e.x, 1, e.y, 600, 2.5); o.m.roar(); } o.g.position.y = -e.dt * 3; o.g.scale.set(0.5, 0.5 * Math.max(0.05, 1 - e.dt), 0.5); swirl(e.x, e.y, 1.2, 10, 2); }
+        else if (e.state === 'dying') { if (o.last !== 'dying') { burst(e.x, 1, e.y, 400, 2.2); o.m.die(); } o.g.visible = true; o.g.position.y = 0; o.g.scale.setScalar(0.5); if (o.deadT > 1.5 && o.deadT < 3) swirl(e.x, e.y, 1.2, 6, 2); }
         else { o.g.position.y = 0; o.g.scale.setScalar(0.5); if ((e.atk || 0) > 0.6 && o.last !== 'atk') { o.m.slam(); burst(e.x, 0, e.y, 120, 1.6, 0.6); } }
         o.m.update(dt);
         o.last = (e.atk || 0) > 0.6 ? 'atk' : e.state;

@@ -19,6 +19,7 @@ import { buildRedComet } from '../models/redcomet.js';
 import { buildSteamship } from '../models/steamship.js';
 import { setupDungeon } from './dungeon3d.js';
 import { buildDuster } from '../models/duster.js';
+import { loadAlien } from '../models/alienKit.js';
 
 const G = window.GFX = { ready: false, view: null, error: null, quality: 1 };
 const glCanvas = document.getElementById('gl');
@@ -195,6 +196,7 @@ function syncDusters(pool, dt, ds, toV, scale = DUSTER_SCALE, aim) {
     d.group.position.copy(toV(e));
     if (e.dir2d != null) { _q.setFromRotationMatrix(_B); _q2.setFromAxisAngle(_Z3, -e.dir2d); _q3.setFromAxisAngle(_Z0, 0.5); d.group.quaternion.copy(_q2).multiply(_q).multiply(_q3); }
     else { d.group.lookAt(aim ? aim(e) : V(0, 0, 0)); if (e.phase === 'out') d.group.rotateY(Math.PI); d.group.rotateZ(Math.sin((e.t || 0) * 1.3) * 0.35); }
+    if ((e.flash || 0) > (d._fl || 0) + 0.3 && d.hit) d.hit(); d._fl = e.flash || 0;
     d.update(dt);
   });
 }
@@ -575,6 +577,8 @@ function bakeSteamship() {
 (async () => {
   if (!renderer) return;
   const pause = () => new Promise(r => setTimeout(r, 0));   // let the page keep drawing between the big steps
+  // start downloading the rigged alien models straight away (about 10 MB); the title doesn't wait for them
+  const aliens = Promise.all(['duster', 'grainwraith', 'colossus'].map(n => loadAlien(THREE, n))).catch(e => console.warn('alien models', e));
   try {
     // 1) just what the title screen needs: the Red Comet view. Show it as soon as it is ready.
     planetMaterials(); await pause();
@@ -593,11 +597,12 @@ function bakeSteamship() {
     try { const [a, b] = await Promise.all([loadImg('models/artemis-holo.png'), loadImg('models/artemis-solid.png')]); G.artemisHolo = a; G.artemisSolid = b; } catch (e) { }
     // 3) in the background: build the Duster pools and compile every shader with everything shown,
     // so nothing has to be built or compiled the first time it appears in a battle
+    await aliens;
     try {
       const all = { yaw: 0, pitch: 0, earth: { p: [0, 0, 1300], r: 900 }, moon: { p: [0, 0, 1600], r: 560 }, aurora: { p: [0, 0, 1300], scale: 1.5, boom: 0.2 }, allies: four.map(e => ({ ...e, ph: 0 })), base: { p: [0, -100, 520] }, ground: { p: [0, -120, 0] }, dusters: four, shots: sh4, lasers: [{ k: 0.3, side: 1, tgt: null }] };
-      r = cockpitFrame(0.016, all); await renderer.compileAsync(r.scene, r.camera);
+      r = cockpitFrame(0.016, all); await Promise.all(cDusters.list.map(d => d.ready)); r = cockpitFrame(0.016, all); await renderer.compileAsync(r.scene, r.camera);
       if (G.view !== 'cockpit') cockpitFrame(0.016, { yaw: 0, pitch: 0 });
-      r = cometFrame(0.016, { dusters: four.map(e => ({ p: [e.x / 30, 0, -20], dir2d: 0 })) }); await renderer.compileAsync(r.scene, r.camera);
+      const cd = { dusters: four.map(e => ({ p: [e.x / 30, 0, -20], dir2d: 0 })) }; cometFrame(0.016, cd); await Promise.all(xDusters.list.map(d => d.ready)); r = cometFrame(0.016, cd); await renderer.compileAsync(r.scene, r.camera);
       xDusters.list.forEach(d => d.group.visible = false);
       G.warm = true;
     } catch (e) { console.warn('3D warm-up', e); }

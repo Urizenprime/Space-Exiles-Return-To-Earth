@@ -131,7 +131,7 @@ class SpaceBattle {
     if (o.planet === 'moon') st.moon = { p: [700, -420, 1600], r: 560 };
     if (o.capital) st.aurora = { p: [-380, 130, 1300], scale: 1.5, gone: this.capGone, boom: this.boomT != null ? this.boomT / 1.6 : 0, hurt: this.capHurt };
     if (this.allies.length) st.allies = this.allies.map(a => ({ x: a.x, y: a.y, z: a.z, ph: a.ph }));
-    st.dusters = this.enemies.map(e => ({ x: e.x, y: e.y, z: e.z, phase: e.phase, t: e.t }));
+    st.dusters = this.enemies.map(e => ({ x: e.x, y: e.y, z: e.z, phase: e.phase, t: e.t, flash: e.flash }));
     st.shots = this.shots.map(s => ({ x: s.x, y: s.y, z: s.z }));
     // our lasers leave the wing cannons outside the cockpit (drawn in 3D)
     st.lasers = this.bolts.map(b => ({ k: b.t / b.dur, side: b.gun ? 1 : -1, tgt: b.tgt ? [b.tgt.x, b.tgt.y, b.tgt.z] : null }));
