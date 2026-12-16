@@ -402,7 +402,11 @@ export function setupDungeon(THREE, renderer, H) {
       const face = Math.atan2(dg.px - e.x, dg.py - e.y);
       if (e.kind === 'health') { o.g.rotation.y = t * 0.6; }
       else if (e.kind === 'key') { o.g.position.y = 0.35 + Math.sin(t * 3) * 0.04; o.g.rotation.y = t * 1.5; }
+<<<<<<< HEAD
       else if (e.kind === 'engine') { o.g.rotation.y = Math.PI + 0.4; o.g.children.forEach(c => { if (c.userData.cog) { c.userData.spin(t); c.rotation.y = Math.sin(t * 0.5) * 0.5; c.position.y = 0.72 + Math.sin(t * 1.6) * 0.03; } }); }
+=======
+      else if (e.kind === 'engine') { o.g.rotation.y = 0.4; o.g.children.forEach(c => { if (c.userData.cog) { c.userData.spin(t); c.rotation.y = Math.sin(t * 0.5) * 0.5; c.position.y = 0.72 + Math.sin(t * 1.6) * 0.03; } }); }
+>>>>>>> origin/main
       else if (o.kind === 'wraith') {
         o.g.rotation.y = face;
         const disguised = e.kind === 'mimic' && e.state === 'disguised';
