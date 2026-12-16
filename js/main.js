@@ -7,6 +7,7 @@ const pauseMenu = new Menu([
   { label: 'Resume', fn: () => { paused = false; } },
   { label: 'Restart this part', fn: () => { paused = false; Game.go(Game.scene.name); } },
   { label: 'Full Screen', fn: () => toggleFullscreen() },
+  { get label() { return 'Music: ' + (Music.on ? 'On' : 'Off'); }, fn: () => Music.toggle() },
   { label: 'Quit to Title', fn: () => { paused = false; Game.go('title'); } },
 ]);
 
@@ -25,6 +26,7 @@ let last = performance.now();
 function frame(now) {
   let dt = Math.min(0.05, (now - last) / 1000); last = now;
   Input.poll();
+  try { Music.update(); } catch (e) { console.error('music', e); }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);   // see-through, so the 3D view below shows
   ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
