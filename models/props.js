@@ -7,10 +7,7 @@
 // ============================================================
 import { buildCog } from './cog.js';
 import { loadGlb } from './alienKit.js';
-<<<<<<< HEAD
 import { splitAt } from './split.js';
-=======
->>>>>>> origin/main
 const PI = Math.PI;
 
 function tex(THREE, w, h, draw, srgb = true) {
@@ -110,7 +107,6 @@ export function buildKeycard(THREE, RB, color = 'blue') {
   return g;
 }
 
-<<<<<<< HEAD
 // ---------- the spare transformation cog floating out of its parts crate: Ryan's concept art (0.62 x 0.33 x 0.4, lid open) ----------
 export function buildCogCrate(THREE) {
   const g = new THREE.Group(), CUT = 0.256;
@@ -131,35 +127,6 @@ export function buildCogCrate(THREE) {
     const pad = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.012, 0.31), foam); pad.position.set(0, 0.006, 0.165); hinge.add(pad);
   }).catch(() => { });
   // the cog itself: inner rings that turn in opposite directions (models/cog.js)
-=======
-// ---------- the spare transformation cog in its open navy crate (0.6 x 0.36 x 0.45) ----------
-export function buildCogCrate(THREE, RB) {
-  const k = kit(THREE);
-  const paint = (label) => tex(THREE, 512, 300, (g, w, h) => {
-    worn(g, w, h, '#4a5743', label ? 3 : 8);
-    g.fillStyle = 'rgba(0,0,0,0.28)'; for (const y of [h / 3, h * 2 / 3]) g.fillRect(0, y - 2, w, 4);
-    if (!label) return;
-    g.fillStyle = 'rgba(238,236,218,0.88)'; g.font = 'bold 54px sans-serif'; g.fillText('G.N. SPARES', 40, 118); g.font = 'bold 32px sans-serif'; g.fillText('TRANSFORM COG  MK II', 40, 172);
-    g.fillStyle = '#d8a11e'; g.fillRect(0, h - 44, w, 30); g.fillStyle = '#1c1c1c'; for (let x = -20; x < w; x += 44) { g.beginPath(); g.moveTo(x, h - 14); g.lineTo(x + 20, h - 14); g.lineTo(x + 40, h - 44); g.lineTo(x + 20, h - 44); g.fill(); }
-  });
-  const front = std(THREE, { map: paint(true), roughness: 0.7, metalness: 0.2 }), side = std(THREE, { map: paint(false), roughness: 0.75, metalness: 0.2 });
-  const steel = std(THREE, { color: 0x7c848b, roughness: 0.38, metalness: 0.95 }), foam = std(THREE, { color: 0x17181a, roughness: 1 });
-  const W = 0.6, H = 0.36, D = 0.45, T = 0.025;
-  for (const z of [-1, 1]) { k.add(new THREE.BoxGeometry(W - 0.01, H - 0.02, T), side, 0, H / 2, z * (D / 2 - T / 2)); k.add(new THREE.PlaneGeometry(W - 0.06, H - 0.05), front, 0, H / 2, z * (D / 2 + 0.001), 0, z < 0 ? PI : 0, 0); }
-  for (const x of [-1, 1]) { k.add(new THREE.BoxGeometry(T, H - 0.02, D - 0.01), side, x * (W / 2 - T / 2), H / 2, 0); k.add(new THREE.PlaneGeometry(D - 0.06, H - 0.05), front, x * (W / 2 + 0.001), H / 2, 0, 0, x * PI / 2, 0); }
-  k.add(new THREE.BoxGeometry(W - 0.04, 0.2, D - 0.04), foam, 0, 0.11, 0);
-  k.add(new THREE.TorusGeometry(0.15, 0.028, 10, 36), foam, 0, 0.215, 0, PI / 2);
-  for (const x of [-1, 1]) for (const z of [-1, 1]) {
-    k.add(new RB(0.045, H + 0.01, 0.045, 2, 0.008), steel, x * (W / 2 - 0.014), H / 2 + 0.002, z * (D / 2 - 0.014));
-    for (const y of [0.05, H - 0.05]) k.add(new THREE.SphereGeometry(0.007, 8, 6), steel, x * (W / 2 - 0.018), y, z * (D / 2 + 0.009));
-  }
-  for (const y of [0.015, H - 0.012]) { for (const z of [-1, 1]) k.add(new RB(W, 0.028, 0.034, 2, 0.006), steel, 0, y, z * (D / 2 - 0.012)); for (const x of [-1, 1]) k.add(new RB(0.034, 0.028, D, 2, 0.006), steel, x * (W / 2 - 0.012), y, 0); }
-  for (const x of [-1, 1]) { k.add(new THREE.TorusGeometry(0.045, 0.008, 8, 18, PI), steel, x * (W / 2 + 0.004), 0.31, 0, 0, PI / 2, PI); }
-  // the lid, pulled off and leaning on one end
-  k.add(new RB(0.03, W * 0.8, D, 2, 0.008), side, W / 2 + 0.1, 0.232, 0.02, 0, 0, 0.3);
-  const g = k.done();
-  // the cog itself: Ryan's concept art, with inner rings that turn in opposite directions (models/cog.js)
->>>>>>> origin/main
   const cog = buildCog(THREE, { radius: 0.28 }); cog.position.y = 0.72; g.add(cog);
   const l = new THREE.PointLight(0xffd9b0, 0.35, 2.2, 2); l.position.y = 1.2; g.add(l);
   return g;
