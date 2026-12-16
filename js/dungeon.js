@@ -23,6 +23,17 @@ function noiseFill(g, w, h, base, vary, n = 400, sz = 2) {
   }
 }
 const TEXTURES = {};
+// Colour-coded keycards, like the old-school shooters: each card opens the doors of its own colour.
+// In a level map, "item" places the card and "door" places its door.
+const KEYCARDS = window.KEYCARDS = {
+  blue:   { item: 'k', door: 'L', css: '#2a7bff' },
+  red:    { item: 'r', door: '1', css: '#e8262e' },
+  yellow: { item: 'y', door: '2', css: '#f5c211' },
+  green:  { item: 'g', door: '3', css: '#27c05a' },
+  purple: { item: 'v', door: '4', css: '#9a4dff' },
+};
+const keyByItem = c => Object.keys(KEYCARDS).find(k => KEYCARDS[k].item === c), keyByDoor = c => Object.keys(KEYCARDS).find(k => KEYCARDS[k].door === c);
+
 function buildTextures() {
   TEXTURES['#'] = texFrom((g, w, h) => { // metal panels
     noiseFill(g, w, h, '#5d6670', 0.15, 300);
@@ -54,13 +65,11 @@ function buildTextures() {
     g.fillStyle = '#222'; g.fillRect(31, 10, 2, 54);
     g.fillStyle = '#3e3'; g.fillRect(26, 30, 3, 6);
   });
-  TEXTURES['L'] = texFrom((g, w, h) => { // locked security door
-    noiseFill(g, w, h, '#6d1d22', 0.15, 200);
-    g.fillStyle = '#2a0b0d'; g.fillRect(31, 0, 2, 64);
-    g.fillStyle = '#111'; g.fillRect(22, 22, 20, 18);
-    g.fillStyle = '#39f'; g.fillRect(26, 26, 12, 4);
-    g.fillStyle = '#e33'; g.fillRect(29, 33, 6, 4);
-    g.fillStyle = '#e7b416'; g.fillRect(0, 0, 64, 4); g.fillRect(0, 60, 64, 4);
+  for (const k in KEYCARDS) TEXTURES[KEYCARDS[k].door] = texFrom((g, w, h) => { // locked security door, in its keycard's colour
+    noiseFill(g, w, h, '#343a42', 0.15, 200);
+    g.fillStyle = KEYCARDS[k].css; g.fillRect(0, 0, 64, 7); g.fillRect(0, 57, 64, 7); g.fillRect(4, 10, 5, 44); g.fillRect(55, 10, 5, 44);
+    g.fillStyle = '#111'; g.fillRect(31, 0, 2, 64); g.fillRect(20, 20, 24, 22);
+    g.fillStyle = KEYCARDS[k].css; g.fillRect(24, 25, 16, 12);
   });
   TEXTURES['B'] = texFrom((g, w, h) => { // vault door with a cog symbol
     noiseFill(g, w, h, '#3b4048', 0.12, 200);
@@ -173,9 +182,9 @@ function buildSprites() {
     g.fillStyle = '#eee'; g.fillRect(18, 40, 28, 22); g.fillStyle = '#d22'; g.fillRect(29, 43, 6, 16); g.fillRect(24, 48, 16, 6);
     g.strokeStyle = '#888'; g.strokeRect(18, 40, 28, 22);
   });
-  SPR.key = texFrom((g, w, h) => {
-    g.fillStyle = '#2a7bff'; g.fillRect(20, 44, 24, 16); g.fillStyle = '#fff'; g.fillRect(23, 47, 8, 6); g.fillStyle = '#ffd04a'; g.fillRect(34, 47, 7, 3);
-    g.fillStyle = 'rgba(80,160,255,0.4)'; g.beginPath(); g.arc(32, 52, 16, 0, 7); g.fill();
+  for (const k in KEYCARDS) SPR['key_' + k] = texFrom((g, w, h) => {
+    g.fillStyle = KEYCARDS[k].css; g.globalAlpha = 0.35; g.beginPath(); g.arc(32, 52, 16, 0, 7); g.fill(); g.globalAlpha = 1;
+    g.fillRect(20, 44, 24, 16); g.fillStyle = '#fff'; g.fillRect(23, 47, 8, 6); g.fillStyle = '#ffd04a'; g.fillRect(34, 47, 7, 3);
   });
   SPR.engine = texFrom((g, w, h) => { // spare transformation cog on an open navy crate
     g.fillStyle = 'rgba(110,243,255,0.22)'; g.beginPath(); g.arc(32, 36, 26, 0, 7); g.fill();
@@ -230,7 +239,7 @@ class Dungeon {
     this.ents = []; this.bolts = []; this.fx = [];
     for (let y = 0; y < this.mh; y++) for (let x = 0; x < this.mw; x++) {
       const c = this.map[y][x];
-      if ('pwmhkbx'.includes(c)) {
+      if ('pwmhbx'.includes(c) || keyByItem(c)) {
         this.map[y][x] = '.';
         const e = { x: x + 0.5, y: y + 0.5, kind: c };
         if (c === 'p') { this.px = e.x; this.py = e.y; continue; }
@@ -238,13 +247,13 @@ class Dungeon {
         if (c === 'm') Object.assign(e, { kind: 'mimic', hp: 3, state: 'disguised', cd: 2, t: 0 });
         if (c === 'b') Object.assign(e, { kind: 'boss', hp: 24, max: 24, state: 'sleep', cd: 2, t: 0, scale: 1.7 });
         if (c === 'h') e.kind = 'health';
-        if (c === 'k') e.kind = 'key';
+        if (keyByItem(c)) { e.kind = 'key'; e.color = keyByItem(c); }
         if (c === 'x') e.kind = 'engine';
         this.ents.push(e);
       }
     }
     this.pa = 0; // facing east
-    this.hp = 100; this.hasKey = false; this.hasEngine = false;
+    this.hp = 100; this.keys = new Set(); this.hasEngine = false;
     this.check = { x: this.px, y: this.py, a: this.pa };
     this.t = 0; this.fireCd = 0; this.muzzle = 0; this.bob = 0; this.hurt = 0; this.dead = 0;
     this.msg = null; this.msgT = 0; this.flags = {};
@@ -252,6 +261,7 @@ class Dungeon {
     this.boss = this.ents.find(e => e.kind === 'boss');
     this.comms = [];
   }
+  get hasKey() { return this.keys.has('blue'); }
   ensureSize() {
     RW = Math.round(W / 2);
     if (this.buf && this.buf.width === RW) return;
@@ -286,9 +296,15 @@ class Dungeon {
   tryOpen(x, y, auto) {
     const c = this.cell(x, y);
     if (c === 'D') { this.openDoor(x, y); return true; }
+    const lock = keyByDoor(c);
+    if (lock && lock !== 'blue') {   // later levels: red, yellow, green and purple doors
+      if (this.keys.has(lock)) { this.openDoor(x, y); this.say(`The ${lock} keycard works. Door open!`, 4, 'glitch'); return true; }
+      if (!this.flags['lock_' + lock] || !auto) { this.flags['lock_' + lock] = true; this.say(`Locked. It needs the ${lock} keycard.`, 4); }
+      return false;
+    }
     if (c === 'L') {
       if (this.hasKey) { this.openDoor(x, y); this.say('Keycard accepted. Careful... something big is moving in the sand down there.', 5, 'glitch'); return true; }
-      if (!this.flags.lockMsg || !auto) { this.flags.lockMsg = true; this.say('Locked. It needs a security keycard. Try the offices up to the east.', 5); }
+      if (!this.flags.lockMsg || !auto) { this.flags.lockMsg = true; this.say('Locked. It needs the blue keycard. Try the offices up to the east.', 5); }
     }
     if (c === 'B' && (!this.flags.sealMsg || !auto)) { this.flags.sealMsg = true; this.say("A vault door. It won't open while that thing is guarding it.", 4); }
     if (c === 'E') {
@@ -364,7 +380,8 @@ class Dungeon {
       const d = Math.hypot(e.x - this.px, e.y - this.py);
       if (d > 0.6) continue;
       if (e.kind === 'health' && this.hp < 100) { e.gone = true; this.hp = Math.min(100, this.hp + 35); Sfx.pickup(); }
-      if (e.kind === 'key') { e.gone = true; this.hasKey = true; Sfx.pickup(); this.check = { x: this.px, y: this.py, a: this.pa }; this.say('Security keycard! That opens the big locked door. Head back down to the long corridor.', 6, 'solid'); this.objective = 'Open the locked door with the keycard'; }
+      if (e.kind === 'key' && e.color !== 'blue') { e.gone = true; this.keys.add(e.color); Sfx.pickup(); this.say(`You found the ${e.color} keycard! It opens the ${e.color} doors.`, 5, 'solid'); continue; }
+      if (e.kind === 'key') { e.gone = true; this.keys.add('blue'); Sfx.pickup(); this.check = { x: this.px, y: this.py, a: this.pa }; this.say('Security keycard! That opens the big locked door. Head back down to the long corridor.', 6, 'solid'); this.objective = 'Open the locked door with the keycard'; }
       if (e.kind === 'engine') {
         e.gone = true; this.hasEngine = true; Sfx.good(); this.check = { x: this.px, y: this.py, a: this.pa };
         this.objective = 'Take the lift back up to the ship';
@@ -575,7 +592,7 @@ class Dungeon {
       let img = null, scale = 0.8, lift = 0;
       switch (e.kind) {
         case 'health': img = SPR.health; scale = 0.6; break;
-        case 'key': img = SPR.key; scale = 0.6; lift = 0.05 + Math.sin(t * 3) * 0.04; break;
+        case 'key': img = SPR['key_' + (e.color || 'blue')]; scale = 0.6; lift = 0.05 + Math.sin(t * 3) * 0.04; break;
         case 'engine': img = SPR.engine; scale = 0.8; lift = Math.sin(t * 2) * 0.04; break;
         case 'mimic': img = SPR.mimic; scale = 0.85; break;
         case 'boss': img = SPR.boss[e.atk > 0 ? 1 : 0]; scale = e.scale; break;
@@ -658,8 +675,10 @@ class Dungeon {
     text('HEALTH', 36, H - 68, { max: 240, size: 16, color: '#6ef3ff' });
     ctx.fillStyle = '#112'; ctx.fillRect(36, H - 46, 248, 16);
     ctx.fillStyle = this.hp > 35 ? '#4fe36b' : '#ff4040'; ctx.fillRect(36, H - 46, 248 * this.hp / 100, 16);
-    if (this.hasKey) { ctx.fillStyle = '#2a7bff'; ctx.fillRect(316, H - 60, 34, 24); text('KEY', 333, H - 56, { max: 30, size: 12, align: 'center', shadow: false }); }
-    if (this.hasEngine) { ctx.fillStyle = '#6ef3ff'; ctx.fillRect(360, H - 60, 34, 24); text('COG', 377, H - 56, { max: 30, size: 12, align: 'center', color: '#000', shadow: false }); }
+    [...this.keys].forEach((k, i) => {   // a little card for every key you carry
+      const x = 316 + i * 40, y = H - 60; ctx.fillStyle = KEYCARDS[k].css; ctx.fillRect(x, y, 34, 24); ctx.fillStyle = '#ffe08a'; ctx.fillRect(x + 4, y + 5, 8, 7); ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(x + 4, y + 16, 26, 3);
+    });
+    if (this.hasEngine) { ctx.fillStyle = '#6ef3ff'; const cx = 316 + this.keys.size * 40; ctx.fillRect(cx, H - 60, 34, 24); text('COG', cx + 17, H - 56, { max: 30, size: 12, align: 'center', color: '#000', shadow: false }); }
     // objective
     panel(W - 420, 16, 404, 50, { stroke: '#ffd04a' });
     text('▸ ' + this.objective, W - 404, 30, { max: 372, size: 19, color: '#ffe9a8' });

@@ -11,6 +11,8 @@
 import { buildGrainwraith } from '../models/grainwraith.js';
 import { buildColossus } from '../models/colossus.js';
 import { buildMedkit, buildKeycard, buildCogCrate } from '../models/props.js';
+import { buildMechanic } from '../models/mechanic.js';
+import { loadGlb } from '../models/alienKit.js';
 
 export function setupDungeon(THREE, renderer, H) {
   const { canvasTex, seeded, noise3 } = H;
@@ -123,13 +125,18 @@ export function setupDungeon(THREE, renderer, H) {
   const wallMat = { '#': M.metal, R: M.rock, S: M.sandRock, C: M.comp };
 
   // ---------------- doors ----------------
+  const lockOf = c => Object.values(window.KEYCARDS || {}).find(k => k.door === c), LOCKS = Object.values(window.KEYCARDS || {}).map(k => k.door).join('');
   function doorTex(kind) {
     return canvasTex(256, 256, (g, w, h) => {
-      const base = { D: '#4c535a', L: '#7a1d24', B: '#3b4048', E: '#30363c' }[kind];
+      const base = { D: '#4c535a', B: '#3b4048', E: '#30363c' }[kind] || '#3a4048', lock = lockOf(kind);
       g.fillStyle = base; g.fillRect(0, 0, w, h);
       const r = seeded(kind.charCodeAt(0)); grime(g, w, h, r, 0.3);
       if (kind === 'D') { for (let i = -4; i < 12; i++) { g.fillStyle = i % 2 ? '#e7b416' : '#151515'; g.beginPath(); g.moveTo(i * 24, 0); g.lineTo(i * 24 + 24, 0); g.lineTo(i * 24 + 54, 30); g.lineTo(i * 24 + 30, 30); g.fill(); } g.fillStyle = '#16181b'; g.fillRect(126, 30, 4, 226); }
-      if (kind === 'L') { g.fillStyle = '#2a0b0d'; g.fillRect(126, 0, 4, h); g.fillStyle = '#111'; g.fillRect(96, 100, 64, 56); g.fillStyle = '#e7b416'; g.fillRect(0, 0, w, 14); g.fillRect(0, h - 14, w, 14); }
+      if (lock) {   // a keycard door: big panels and bars in the card's colour, with a card reader in the middle
+        g.fillStyle = lock.css; g.fillRect(0, 0, w, 26); g.fillRect(0, h - 26, w, 26); g.fillRect(14, 40, 26, h - 80); g.fillRect(w - 40, 40, 26, h - 80);
+        g.fillStyle = 'rgba(0,0,0,0.35)'; for (let y = 52; y < h - 46; y += 22) { g.fillRect(14, y, 26, 5); g.fillRect(w - 40, y, 26, 5); }
+        g.fillStyle = '#0e1013'; g.fillRect(126, 0, 4, h); g.fillRect(78, 78, 100, 100); g.strokeStyle = lock.css; g.lineWidth = 6; g.strokeRect(81, 81, 94, 94);
+      }
       if (kind === 'B') { g.translate(128, 128); g.fillStyle = '#8a7340'; for (let i = 0; i < 10; i++) { g.rotate(Math.PI / 5); g.fillRect(-12, -78, 24, 26); } g.beginPath(); g.arc(0, 0, 58, 0, 7); g.fill(); g.fillStyle = base; g.beginPath(); g.arc(0, 0, 22, 0, 7); g.fill(); g.setTransform(1, 0, 0, 1, 0, 0); g.strokeStyle = '#1a1c20'; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10); }
       if (kind === 'E') { g.strokeStyle = '#1b1f23'; g.lineWidth = 3; for (let y = 10; y < h; y += 18) { g.beginPath(); g.moveTo(10, y); g.lineTo(w - 10, y); g.stroke(); } }
     });
@@ -138,36 +145,23 @@ export function setupDungeon(THREE, renderer, H) {
     return canvasTex(256, 256, (g, w, h) => {
       g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
       if (kind === 'D') { g.fillStyle = '#3e3'; g.fillRect(112, 120, 8, 18); }
-      if (kind === 'L') { g.fillStyle = '#39f'; g.fillRect(106, 110, 44, 12); g.fillStyle = '#f33'; g.fillRect(116, 130, 24, 14); }
+      const lock = lockOf(kind);
+      if (lock) {   // glowing card picture and light bars
+        g.fillStyle = lock.css; g.fillRect(100, 100, 56, 36); g.fillRect(0, 10, w, 5); g.fillRect(0, h - 15, w, 5); g.fillRect(96, 152, 64, 8);
+        g.fillStyle = '#fff'; g.fillRect(107, 107, 14, 11); g.fillRect(107, 125, 42, 4);
+      }
       if (kind === 'B') { g.fillStyle = '#ff8a2a'; g.fillRect(0, 0, w, 8); g.fillRect(0, h - 8, w, 8); }
       if (kind === 'E') { g.fillStyle = '#4fe36b'; for (const y of [50, 130]) { g.beginPath(); g.moveTo(128, y); g.lineTo(170, y + 50); g.lineTo(86, y + 50); g.fill(); } }
     });
   }
   const doorMat = {};
-  for (const k of 'DLBE') doorMat[k] = new THREE.MeshStandardMaterial({ map: doorTex(k), emissiveMap: doorEm(k), emissive: 0xffffff, emissiveIntensity: 1.3, metalness: 0.6, roughness: 0.45, bumpMap: metalWall.bump, bumpScale: 1 });
+  for (const k of 'DBE' + LOCKS) doorMat[k] = new THREE.MeshStandardMaterial({ map: doorTex(k), emissiveMap: doorEm(k), emissive: 0xffffff, emissiveIntensity: 1.3, metalness: 0.6, roughness: 0.45, bumpMap: metalWall.bump, bumpScale: 1 });
 
   // ---------------- pickups, the mechanic, bolts, sand ----------------
-  const makeMedkit = () => buildMedkit(THREE, H.RoundedBox), makeKeycard = () => buildKeycard(THREE, H.RoundedBox), makeCogCrate = () => buildCogCrate(THREE, H.RoundedBox);
+  const makeMedkit = () => buildMedkit(THREE, H.RoundedBox), makeKeycard = color => buildKeycard(THREE, H.RoundedBox, color), makeCogCrate = () => buildCogCrate(THREE, H.RoundedBox);
   // the "navy mechanic" (really a Grainwraith wearing a human face)
-  function makeMechanic() {
-    const g = new THREE.Group();
-    const suit = new THREE.MeshStandardMaterial({ color: 0x24344e, roughness: 0.8 });
-    const dark = new THREE.MeshStandardMaterial({ color: 0x1a1a1c, roughness: 0.7 });
-    const skin = new THREE.MeshStandardMaterial({ color: 0xc89878, roughness: 0.7 });
-    const add = (geo, m, x, y, z, rx = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, 0, rz); g.add(o); return o; };
-    for (const s of [-1, 1]) { add(new THREE.CapsuleGeometry(0.05, 0.3, 4, 8), suit, s * 0.07, 0.22, 0); add(new THREE.BoxGeometry(0.09, 0.05, 0.14), dark, s * 0.07, 0.03, 0.02); }
-    add(new THREE.CapsuleGeometry(0.12, 0.22, 4, 12), suit, 0, 0.56, 0);
-    for (const s of [-1, 1]) add(new THREE.CapsuleGeometry(0.04, 0.26, 4, 8), suit, s * 0.17, 0.55, 0.03, -0.3, s * 0.15);
-    add(new THREE.BoxGeometry(0.26, 0.04, 0.2), dark, 0, 0.42, 0);   // tool belt
-    add(new THREE.SphereGeometry(0.085, 16, 12), skin, 0, 0.84, 0);
-    add(new THREE.SphereGeometry(0.095, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd6a21c, roughness: 0.4 }), 0, 0.86, 0);  // hard hat
-    const badge = add(new THREE.PlaneGeometry(0.05, 0.03), new THREE.MeshStandardMaterial({ color: 0, emissive: 0xffd04a, emissiveIntensity: 1 }), 0.06, 0.66, 0.12);
-    // eyes that glow ember when you get close: the giveaway
-    const eyeM = new THREE.MeshStandardMaterial({ color: 0x220000, emissive: 0xff7020, emissiveIntensity: 0 });
-    for (const s of [-1, 1]) add(new THREE.SphereGeometry(0.012, 8, 6), eyeM, s * 0.03, 0.85, 0.078);
-    g.userData.eyes = eyeM;
-    return g;
-  }
+  // walks in as a hurt man or woman, then falls apart into sand (models/mechanic.js)
+  const addMechanic = o => { o.mc = buildMechanic(THREE); o.mech = o.mc.group; o.g.add(o.mech); o.mc.ready.then(() => { try { renderer.compile(scene, camera); } catch (e) { } }).catch(() => { }); };
   const boltGeo = new THREE.SphereGeometry(0.07, 12, 8);
   const boltMat = new THREE.MeshStandardMaterial({ color: 0x331100, emissive: 0xffa040, emissiveIntensity: 3 });
   const glowTex = canvasTex(64, 64, (g, w, h) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, 'rgba(255,190,110,0.6)'); gr.addColorStop(1, 'rgba(255,120,40,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
@@ -189,24 +183,13 @@ export function setupDungeon(THREE, renderer, H) {
     for (let i = 0; i < n; i++) { if (parts.length >= NP) parts.shift(); const a = Math.random() * 7, rr = Math.random() * r; parts.push({ x: x + Math.cos(a) * rr, y: Math.random() * top, z: z + Math.sin(a) * rr, vx: -Math.sin(a) * 3, vy: 0.4, vz: Math.cos(a) * 3, life: 0.5 + Math.random() * 0.5 }); }
   }
 
-  // ---------------- the first-person blaster ----------------
+  // ---------------- the first-person blaster: Ryan's concept art (models/glb/blaster.glb) ----------------
   function makeBlaster() {
-    // Ash's navy sidearm: black body, red armour plates, a cyan power cell, steel barrel
-    const g = new THREE.Group(), RB = H.RoundedBox;
-    const black = new THREE.MeshStandardMaterial({ color: 0x1a1b1f, metalness: 0.55, roughness: 0.4 });
-    const red = new THREE.MeshStandardMaterial({ color: 0x7e1219, metalness: 0.45, roughness: 0.38 });
-    const steel = new THREE.MeshStandardMaterial({ color: 0x5e646a, metalness: 1, roughness: 0.4 });
-    const cyan = new THREE.MeshStandardMaterial({ color: 0x002030, emissive: 0x6ef3ff, emissiveIntensity: 1.6 });
-    const add = (geo, m, x, y, z, rx = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.x = rx; g.add(o); return o; };
-    add(new RB(0.06, 0.07, 0.3, 3, 0.012), black, 0, 0, -0.1);
-    add(new RB(0.064, 0.026, 0.2, 3, 0.01), red, 0, 0.042, -0.15);
-    for (const s of [-1, 1]) add(new RB(0.008, 0.04, 0.14, 2, 0.003), red, s * 0.033, 0.0, -0.17);
-    add(new THREE.CylinderGeometry(0.014, 0.017, 0.2, 20), steel, 0, 0.012, -0.33, Math.PI / 2);
-    for (let i = 0; i < 4; i++) add(new THREE.TorusGeometry(0.019, 0.004, 8, 20), black, 0, 0.012, -0.28 - i * 0.03);
-    add(new THREE.CylinderGeometry(0.022, 0.02, 0.03, 20), black, 0, 0.012, -0.44, Math.PI / 2);
-    add(new RB(0.05, 0.13, 0.055, 3, 0.012), black, 0, -0.085, 0.03, 0.28);
-    add(new RB(0.012, 0.02, 0.08, 2, 0.004), cyan, 0.032, 0.006, -0.06);
-    add(new RB(0.026, 0.024, 0.05, 2, 0.006), steel, 0, 0.065, -0.04);
+    const g = new THREE.Group();
+    loadGlb('blaster').then(f => {   // 2 units long, muzzle towards -z
+      const m = f.scene; m.scale.setScalar(0.25); m.position.set(0, -0.066, -0.2); g.add(m);
+      m.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.material.color.setScalar(0.85); o.material.metalness = 0.55; g.userData.cell = o.material; } });
+    }).catch(() => { });
     const flash = new THREE.Sprite(sparkMat.clone()); flash.material.color.set(0xff5050); flash.position.set(0, 0.012, -0.48); flash.scale.setScalar(0.16); g.add(flash);
     const fl = new THREE.PointLight(0xff5050, 0, 3, 2); fl.position.set(0, 0.05, -0.5); g.add(fl);
     g.userData = { flash, fl };
@@ -228,9 +211,9 @@ export function setupDungeon(THREE, renderer, H) {
     scene.add(camera);
     scene.add(new THREE.HemisphereLight(0x9aa8c4, 0x5a4430, 1.6));
     if (torch) { camera.remove(torch, torch.target); torch.dispose(); }
-    torch = new THREE.SpotLight(0xfff2e0, 9, 16, 0.55, 0.6, 1.4); torch.position.set(0.15, -0.05, 0); camera.add(torch); camera.add(torch.target); torch.target.position.set(0, -0.1, -1);
+    torch = new THREE.SpotLight(0xfff2e0, 9, 16, 0.55, 0.6, 1.4); torch.position.set(0.1, -0.11, -0.46); camera.add(torch); camera.add(torch.target); torch.target.position.set(0, -0.1, -1);
     const map = dg.map, mh = map.length, mw = map[0].length;
-    const isDoor = c => 'DLBE'.includes(c);
+    const isDoor = c => 'DBE'.includes(c) || LOCKS.includes(c);
     const solidAt = (x, y) => x < 0 || y < 0 || x >= mw || y >= mh || (map[y][x] !== '.' && !isDoor(map[y][x]));
     const hAt = (x, y) => (y >= 10 ? HIGH : LOW);
     // walls: one quad per floor-to-wall edge, merged per material
@@ -338,7 +321,7 @@ export function setupDungeon(THREE, renderer, H) {
     const extra = []; for (let i = 0; i < 3; i++) { const o = objFor({ kind: 'wraith' }); extra.push(o); }
     for (const o of extra) { level.objs.forEach((v, k) => { if (v === o) level.objs.delete(k); }); level.spare.push(o); }
     // the rigged models arrive a moment after they are made: compile again once they are all in
-    const sc0 = scene, rs = []; level.objs.forEach(o => { if (o.m && o.m.ready) rs.push(o.m.ready); });
+    const sc0 = scene, rs = []; level.objs.forEach(o => { if (o.m && o.m.ready) rs.push(o.m.ready); if (o.mc) rs.push(o.mc.ready); });
     Promise.all(rs).then(() => { if (scene !== sc0) return; const hid = extra.filter(o => !o.g.visible); hid.forEach(o => o.g.visible = true); try { renderer.compile(scene, camera); } catch (e) { } hid.forEach(o => o.g.visible = false); }).catch(() => { });
     try { renderer.compile(scene, camera); } catch (e) { }
     for (const o of extra) o.g.visible = false;
@@ -348,14 +331,14 @@ export function setupDungeon(THREE, renderer, H) {
     let o = level.objs.get(e);
     if (o) return o;
     if (e.kind === 'boss') { const c = buildColossus(THREE, { ground: 'moon' }); c.group.scale.setScalar(0.5); o = { kind: 'boss', m: c, g: c.group }; }
-    else if ((e.kind === 'wraith' || e.kind === 'mimic') && level.spare.length) { o = level.spare.pop(); o.last = null; o.morphFx = false; o.deadT = null; o.moving = false; o.flash = 0; o.atk = false; o.m.setAttack(false); o.m.setMove(false); o.m.play('Idle', { fade: 0 }); level.objs.set(e, o); return o; }
+    else if ((e.kind === 'wraith' || e.kind === 'mimic') && level.spare.length) { o = level.spare.pop(); o.last = null; o.morphFx = false; o.deadT = null; o.moving = false; o.flash = 0; o.atk = false; o.m.setAttack(false); o.m.setMove(false); o.m.play('Idle', { fade: 0 }); if (e.kind === 'mimic') { if (o.mc) o.mc.reset(); else addMechanic(o); } level.objs.set(e, o); return o; }
     else if (e.kind === 'wraith' || e.kind === 'mimic') {
       const w = buildGrainwraith(THREE, { ground: 'moon' }); w.group.scale.setScalar(0.42);
-      const mech = makeMechanic(); const g = new THREE.Group(); g.add(w.group, mech);
-      o = { kind: 'wraith', m: w, g, mech };
+      const g = new THREE.Group(); g.add(w.group);
+      o = { kind: 'wraith', m: w, g }; if (e.kind === 'mimic') addMechanic(o);
     }
     else if (e.kind === 'health') o = { g: makeMedkit() };
-    else if (e.kind === 'key') o = { g: makeKeycard() };
+    else if (e.kind === 'key') o = { g: makeKeycard(e.color) };
     else if (e.kind === 'engine') o = { g: makeCogCrate() };
     else o = { g: new THREE.Group() };
     o.g.traverse(m => { if (m.isMesh) m.frustumCulled = true; });
@@ -379,6 +362,7 @@ export function setupDungeon(THREE, renderer, H) {
     blaster.rotation.x = dg.muzzle * 0.12;
     blaster.userData.flash.visible = dg.muzzle > 0.3; blaster.userData.flash.material.rotation = Math.random() * 6;
     blaster.userData.fl.intensity = dg.muzzle * 3;
+    if (blaster.userData.cell) blaster.userData.cell.emissiveIntensity = 1.5 + 0.25 * Math.sin(dg.t * 4) + dg.muzzle * 2.5;   // the power cell flares with each shot
     // nearest lamps get the real lights
     const here = V(dg.px, 1, dg.py);
     fixtures.sort((a, b) => a.p.distanceToSquared(here) - b.p.distanceToSquared(here));
@@ -426,10 +410,11 @@ export function setupDungeon(THREE, renderer, H) {
         o.g.rotation.y = face;
         const disguised = e.kind === 'mimic' && e.state === 'disguised';
         const morphing = e.state === 'morph';
-        const showMech = disguised || (morphing && ((e.mt * 10) | 0) % 2 === 0);
-        o.mech.visible = showMech; o.m.group.visible = !showMech;
-        if (disguised) { const d = Math.hypot(dg.px - e.x, dg.py - e.y); o.mech.userData.eyes.emissiveIntensity = d < 3.2 ? (Math.sin(t * 9) > 0 ? 2 : 0.4) : 0; }
-        if (morphing && !o.morphFx) { o.morphFx = true; burst(e.x, 0.3, e.y, 120, 0.8); }
+        const showMech = disguised || (morphing && e.mt < 0.97);
+        if (o.mech) o.mech.visible = showMech; o.m.group.visible = !showMech || (morphing && e.mt > 0.5);   // the Grainwraith rises out of the falling sand
+        if (showMech && o.mc) o.mc.update(dt, { dist: Math.hypot(dg.px - e.x, dg.py - e.y), reveal: morphing ? e.mt : 0 });
+        if (morphing && e.mt > 0.2 && e.mt < 0.95) burst(e.x, Math.max(0, 0.85 - e.mt), e.y, 7, 0.5, 0.5);
+        if (morphing && !o.morphFx) { o.morphFx = true; burst(e.x, 0.3, e.y, 60, 0.6); }
         // scatter on the wind: burst into sand, travel, re-form
         if (e.state === 'scatter' && o.last !== 'scatter') { o.m.scatter(); burst(e.x, 0.4, e.y, 160, 0.8); }
         if (e.state === 'scatter') { swirl(e.x, e.y, 0.3, 6, 0.9); o.m.group.visible = false; }

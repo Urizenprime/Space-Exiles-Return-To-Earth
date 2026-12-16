@@ -74,32 +74,52 @@ export function buildMedkit(THREE, RB) {
   return k.done();
 }
 
-// ---------- keycard: navy security pass (0.22 x 0.14, centred, readable from both sides) ----------
-export function buildKeycard(THREE, RB) {
-  const k = kit(THREE);
-  const face = tex(THREE, 704, 448, (g, w, h) => {
-    const bg = g.createLinearGradient(0, 0, w, h); bg.addColorStop(0, '#2a62cf'); bg.addColorStop(1, '#102a66'); g.fillStyle = bg; g.fillRect(0, 0, w, h);
-    g.strokeStyle = 'rgba(140,190,255,0.14)'; g.lineWidth = 2; for (let i = -h; i < w; i += 26) { g.beginPath(); g.moveTo(i, h); g.lineTo(i + h, 0); g.stroke(); }
-    g.fillStyle = '#0b1733'; g.fillRect(0, 0, w, 92); g.fillStyle = '#c21a22'; g.fillRect(0, 92, w, 10);
-    g.fillStyle = '#eef4ff'; g.font = 'bold 50px sans-serif'; g.fillText('GALACTIC NAVY', 28, 63);
-    g.fillStyle = '#dfe8f5'; g.fillRect(30, 130, 150, 190); g.fillStyle = '#8ea3bf'; g.beginPath(); g.arc(105, 200, 38, 0, 7); g.fill(); g.beginPath(); g.ellipse(105, 312, 62, 60, 0, PI, 0); g.fill();
-    g.fillStyle = '#ffffff'; g.font = 'bold 44px sans-serif'; g.fillText('SECURITY', 208, 172); g.fillStyle = '#ffd04a'; g.font = 'bold 34px sans-serif'; g.fillText('REPAIR BASE', 208, 218);
-    g.fillStyle = 'rgba(255,255,255,0.75)'; g.font = '26px monospace'; g.fillText('ALL DOORS', 208, 262);
-    g.fillStyle = '#fff'; const r = rnd(9); for (let x = 30; x < 420;) { const b = 3 + r() * 8; g.fillRect(x, 350, b, 62); x += b + 3 + r() * 7; }
-  });
-  const faceM = std(THREE, { map: face, roughness: 0.28, metalness: 0.2 });
-  const edge = std(THREE, { color: 0xcfd6dd, roughness: 0.3, metalness: 0.9 });
-  const gold = std(THREE, { map: tex(THREE, 64, 64, (g) => { g.fillStyle = '#e2bb4c'; g.fillRect(0, 0, 64, 64); g.strokeStyle = '#7d611b'; g.lineWidth = 3; g.strokeRect(20, 20, 24, 24); for (const p of [20, 44]) { g.beginPath(); g.moveTo(0, p); g.lineTo(20, p); g.moveTo(44, p); g.lineTo(64, p); g.stroke(); } g.beginPath(); g.moveTo(32, 0); g.lineTo(32, 20); g.moveTo(32, 44); g.lineTo(32, 64); g.stroke(); }), metalness: 1, roughness: 0.28 });
-  const cyan = glow(THREE, 0x6ef3ff, 2.2);
-  k.add(new RB(0.22, 0.14, 0.009, 3, 0.004), edge);
-  for (const s of [0, 1]) {
-    const z = s ? -1 : 1;
-    k.add(new THREE.PlaneGeometry(0.21, 0.13), faceM, 0, 0, z * 0.0048, 0, s * PI, 0);
-    k.add(new RB(0.034, 0.028, 0.002, 1, 0.0008), gold, z * 0.073, -0.032, z * 0.0052, 0, s * PI, 0);
-    k.add(new THREE.BoxGeometry(0.21, 0.004, 0.002), cyan, 0, 0.0365, z * 0.005);
-  }
+// ---------- keycard: Ryan's concept art on a solid card (about 0.15 x 0.22, centred, both sides) ----------
+// color: 'blue' (the art as drawn), 'red', 'yellow', 'green' or 'purple'. Only the painted blue parts and the light strip
+// change; the gold badge, chip and dark frame stay the same, so all the cards look like one set.
+const CARD = { blue: null, red: { body: [196, 34, 40], lit: 0xff5a48 }, yellow: { body: [226, 168, 20], lit: 0xffe066 }, green: { body: [34, 150, 74], lit: 0x7dffa0 }, purple: { body: [124, 62, 206], lit: 0xc79bff } };
+const cardTex = {};
+function cardMaterial(THREE, color) {
+  if (cardTex[color]) return cardTex[color];
+  const c = document.createElement('canvas'); c.width = 1152; c.height = 768; const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#2c4568'; g.fillRect(0, 0, 1152, 768);
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+  const lit = tex(THREE, 576, 384, (q) => { q.fillStyle = '#000'; q.fillRect(0, 0, 576, 384); q.strokeStyle = '#fff'; q.lineWidth = 15; q.lineCap = 'round'; q.beginPath(); q.moveTo(100, 197); q.lineTo(333, 197); q.stroke(); });
+  const m = std(THREE, { map, emissiveMap: lit, emissive: CARD[color] ? CARD[color].lit : 0x6ef3ff, emissiveIntensity: 1.5, roughness: 0.42, metalness: 0.35 });
+  const img = new Image();
+  img.onload = () => {
+    g.drawImage(img, 0, 0, 1152, 768); const to = CARD[color];
+    if (to) {
+      const d = g.getImageData(0, 0, 1152, 768), p = d.data;
+      for (let i = 0; i < p.length; i += 4) {
+        const r = p[i], gr = p[i + 1], b = p[i + 2], k = Math.min(1, Math.max(0, (b - r - 10) / 26)); if (!k) continue;
+        const l = (r * 0.3 + gr * 0.5 + b * 0.2) / 88, hi = Math.max(0, l - 1.5) * 90;   // 88 = how bright the blue paint is on average
+        p[i] = r + (Math.min(255, to.body[0] * l + hi) - r) * k; p[i + 1] = gr + (Math.min(255, to.body[1] * l + hi) - gr) * k; p[i + 2] = b + (Math.min(255, to.body[2] * l + hi) - b) * k;
+      }
+      g.putImageData(d, 0, 0);
+    }
+    map.needsUpdate = true;
+  };
+  img.src = new URL('./keycard.jpg', import.meta.url).href;
+  return (cardTex[color] = m);
+}
+export function buildKeycard(THREE, RB, color = 'blue') {
+  if (!(color in CARD)) color = 'blue';
+  const k = kit(THREE), S = 0.225 / 1436, HT = 0.0085;   // picture pixels (1536 x 1024) to game size
+  const line = [[128, 68], [470, 64], [512, 92], [1085, 86], [1124, 56], [1438, 50], [1482, 116], [1482, 255], [1520, 300], [1520, 738], [1484, 780], [1484, 890], [1418, 964], [1100, 966], [500, 966], [128, 960], [58, 906], [54, 770], [52, 686], [67, 660], [66, 384], [52, 350], [52, 128]];
+  // the badge stands upright, so the card is taller than it is wide: picture right = down
+  const P = line.map(([x, y]) => new THREE.Vector2(-(y - 508) * S, -(x - 786) * S)), shape = new THREE.Shape(P);
+  const face = cardMaterial(THREE, color), dark = std(THREE, { color: 0x24272c, metalness: 0.6, roughness: 0.5 }), gold = std(THREE, { color: 0xb8923f, metalness: 1, roughness: 0.35 });
+  const trim = std(THREE, { color: CARD[color] ? new THREE.Color(`rgb(${CARD[color].body.join(',')})`) : 0x2c5596, metalness: 0.3, roughness: 0.45 });
+  k.add(new THREE.ExtrudeGeometry(shape, { depth: HT * 2, bevelEnabled: true, bevelThickness: 0.0012, bevelSize: 0.0012, bevelSegments: 1 }), dark, 0, 0, -HT);
+  const top = new THREE.ShapeGeometry(shape), pos = top.attributes.position, uv = top.attributes.uv;
+  for (let i = 0; i < pos.count; i++) uv.setXY(i, (-pos.getY(i) / S + 786) / 1536, 1 - (-pos.getX(i) / S + 508) / 1024);
+  k.add(top, face, 0, 0, HT + 0.0014); k.add(top, face, 0, 0, -HT - 0.0014, 0, PI, 0);
+  // coloured bumpers round the corners, gold contacts along the edges
+  const w = 0.0725, h = 0.112;
+  for (const x of [-1, 1]) for (const y of [-1, 1]) { k.add(new RB(0.007, 0.03, 0.009, 1, 0.002), trim, x * (w - 0.0025), y * (h - 0.032), 0); k.add(new RB(0.03, 0.006, 0.009, 1, 0.002), trim, x * (w - 0.028), y * (h - 0.0015), 0); }
+  for (const x of [-1, 1]) for (const y of [-0.032, 0.024]) k.add(new RB(0.006, 0.011, 0.011, 1, 0.0015), gold, x * (w - 0.0035), y, 0);
   const g = k.done();
-  const halo = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.2, 48), new THREE.MeshBasicMaterial({ color: 0x6ef3ff, transparent: true, opacity: 0.35, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const halo = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.2, 48), new THREE.MeshBasicMaterial({ color: CARD[color] ? CARD[color].lit : 0x6ef3ff, transparent: true, opacity: 0.35, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
   halo.userData.halo = true; g.add(halo);
   return g;
 }
