@@ -291,7 +291,7 @@ class Dungeon {
     x |= 0; y |= 0;
     if (!quiet) Sfx.door();
     if (!use3D()) { this.map[y][x] = '.'; return; }
-    this.map[y][x] = 'o'; (this.opening = this.opening || []).push({ x, y, t: 0.45 });
+    this.map[y][x] = 'o'; (this.opening = this.opening || []).push({ x, y, t: 0.7 });
   }
   tryOpen(x, y, auto) {
     const c = this.cell(x, y);
@@ -326,7 +326,11 @@ class Dungeon {
     if (this.done) return; this.done = true;
     Game.state.hasEngine = true; Game.save();
     Sfx.good();
-    Game.go('flyout');
+    if (!use3D()) { Game.go('flyout'); return; }
+    // in 3D Ash steps onto the cargo lift, turns round and rides it up
+    let ex = 0, n = 0, ey = 0; this.map.forEach((r, y) => r.forEach((c, x) => { if (c === 'E') { ex += x + 0.5; n++; ey = y; } }));
+    this.ride = { t: 0, h: 0, on: 0, x: this.px, y: this.py, a: this.pa, tx: ex / n, ty: ey + 0.95, ta: this.pa + Math.atan2(Math.sin(-Math.PI / 2 - this.pa), Math.cos(-Math.PI / 2 - this.pa)) };
+    Sfx.door();
   }
   damage(n) {
     if (this.dead > 0) return;
@@ -340,6 +344,16 @@ class Dungeon {
     if (this.msgT > 0) { this.msgT -= dt; if (this.msgT <= 0) ARTEMIS_MOOD = 'holo'; }
     this.hurt = Math.max(0, this.hurt - dt * 2.5);
     this.muzzle = Math.max(0, this.muzzle - dt * 8);
+    if (this.ride) {
+      const r = this.ride, ease = k => { k = Math.min(1, Math.max(0, k)); return k * k * k * (k * (k * 6 - 15) + 10); };
+      r.t += Math.min(dt, 0.1); const k = ease(r.t / 1.5), was = r.h;
+      this.px = r.x + (r.tx - r.x) * k; this.py = r.y + (r.ty - r.y) * k; this.pa = r.a + (r.ta - r.a) * k; r.on = ease((r.t - 0.1) / 0.6);
+      if (r.t < 1.5) this.bob += dt * 7;
+      r.h = 1.25 * ease((r.t - 1.7) / 2.6);
+      if (!was && r.h) Sfx.noise(2.4, 0.12, 300, 90);   // the rams hum as it rises
+      if (r.t > 4.4) { this.ride = null; Game.go('flyout'); }
+      return;
+    }
     // knocked down: Artemis gets you back up at the last checkpoint
     if (this.dead > 0) {
       this.dead += dt;
