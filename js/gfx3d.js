@@ -403,14 +403,17 @@ function setupSurface() {
     ship.group.updateMatrixWorld(true); const b2 = new THREE.Box3().setFromObject(ship.group); ship.group.position.set(0, 1.2 - b2.min.y, -42.4); ship.group.rotation.y = 0.35; }
   // Ash's helmet lamp
   const cam = new THREE.PerspectiveCamera(70, 16 / 9, 0.05, 1500); sc.add(cam);
-  const lamp = new THREE.SpotLight(0xf0f4ff, 30, 30, 0.5, 0.5, 1.5); lamp.position.set(0.2, 0.1, 0); cam.add(lamp, lamp.target); lamp.target.position.set(0, -0.15, -1);
-  surf = { sc, cam, leaves, base, ship };
+  const lamp = new THREE.SpotLight(0xf0f4ff, 30, 30, 0.5, 0.5, 1.5); lamp.position.set(0.2, 0.1, -1.3); cam.add(lamp, lamp.target); lamp.target.position.set(0, -0.2, -2.6);   // in front of the blaster, so it does not bleach the hands
+  // the blaster in Ash's hands, the same as inside the base
+  const gun = dungeon.makeBlaster(); gun.scale.setScalar(0.65 * 2.5); cam.add(gun);
+  surf = { sc, cam, leaves, base, ship, gun };
   return surf;
 }
 function surfaceFrame(dt, st) {
   const S = setupSurface();
   S.cam.position.set(st.x, 1.65 + (st.bob || 0), st.z);
   S.cam.lookAt(st.x + Math.cos(st.pa) * Math.cos(st.pitch || 0), 1.65 + (st.bob || 0) + Math.sin(st.pitch || 0), st.z + Math.sin(st.pa) * Math.cos(st.pitch || 0));
+  dungeon.moveBlaster(S.gun, dt, { bob: st.step || 0, pa: st.pa, pitch: st.pitch || 0, t: performance.now() / 1000 }, 2.5);
   const k = ease3(st.open || 0);
   S.leaves[0].position.x = -5.1 - k * 9.8; S.leaves[1].position.x = 5.1 + k * 9.8;
   for (const c of S.base.children) if (c.userData.blink) c.material.emissiveIntensity = (performance.now() % 1000) < 500 ? 3 : 0.2;

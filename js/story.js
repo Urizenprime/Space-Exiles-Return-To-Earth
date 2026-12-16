@@ -614,7 +614,7 @@ SCENES.surface = () => {
   s.gl3d = () => {
     const onPad = Math.hypot(s.x, s.z + 42.4) < 13.6 ? 0.74 : 0;   // the landing pad is a low platform
     s.eye = (s.eye == null ? onPad : s.eye + (onPad - s.eye) * 0.2);
-    return ['surface', { x: s.x, z: s.z, pa: s.pa, pitch: s.pitch, bob: s.eye + Math.abs(Math.sin(s.bob)) * 0.09, open: s.open }];
+    return ['surface', { x: s.x, z: s.z, pa: s.pa, pitch: s.pitch, step: s.bob, bob: s.eye + Math.abs(Math.sin(s.bob)) * 0.09, open: s.open }];
   };
   s.draw = () => {
     panel(W - 420, 16, 404, 50, { stroke: '#ffd04a' });
