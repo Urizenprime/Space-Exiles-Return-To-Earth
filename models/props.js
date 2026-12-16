@@ -84,7 +84,7 @@ function cardMaterial(THREE, color) {
   const c = document.createElement('canvas'); c.width = 1152; c.height = 768; const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#2c4568'; g.fillRect(0, 0, 1152, 768);
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
   const lit = tex(THREE, 576, 384, (q) => { q.fillStyle = '#000'; q.fillRect(0, 0, 576, 384); q.strokeStyle = '#fff'; q.lineWidth = 15; q.lineCap = 'round'; q.beginPath(); q.moveTo(100, 197); q.lineTo(333, 197); q.stroke(); });
-  const m = std(THREE, { map, emissiveMap: lit, emissive: CARD[color] ? CARD[color].lit : 0x6ef3ff, emissiveIntensity: 1.5, roughness: 0.42, metalness: 0.35 });
+  const m = std(THREE, { map, color: 0x8c8c8c, emissiveMap: lit, emissive: CARD[color] ? CARD[color].lit : 0x6ef3ff, emissiveIntensity: 1.5, roughness: 0.42, metalness: 0.35 });
   const img = new Image();
   img.onload = () => {
     g.drawImage(img, 0, 0, 1152, 768); const to = CARD[color];
