@@ -19,6 +19,7 @@ import { buildRedComet } from '../models/redcomet.js';
 import { buildSteamship } from '../models/steamship.js';
 import { setupDungeon } from './dungeon3d.js';
 import { buildDuster } from '../models/duster.js';
+import { buildDrone, buildMoonBase } from '../models/props.js';
 import { loadAlien } from '../models/alienKit.js';
 
 const G = window.GFX = { ready: false, view: null, error: null, quality: 1 };
@@ -247,18 +248,7 @@ function setupCockpit() {
   const inner = new THREE.MeshBasicMaterial({ color: 0xffe0d0, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   for (let i = 0; i < 6; i++) { const b = new THREE.Group(); const o = new THREE.Mesh(beamGeo, outer), c = new THREE.Mesh(beamGeo, inner); c.scale.set(0.35, 0.35, 1); b.add(o, c); b.visible = false; o.frustumCulled = c.frustumCulled = false; beams.add(b); }
   // the old rebel base on the Moon: domes and towers for the landing
-  landDomes = new THREE.Group();
-  const domeM = new THREE.MeshStandardMaterial({ color: 0x3d4248, metalness: 0.6, roughness: 0.5 });
-  const lightM = new THREE.MeshStandardMaterial({ color: 0x300000, emissive: 0xff3030, emissiveIntensity: 3 });
-  for (let i = 0; i < 6; i++) {
-    const d = new THREE.Mesh(new THREE.SphereGeometry(22 + i % 3 * 9, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2), domeM); d.position.set(-190 + i * 76, 0, (i % 2) * 60); landDomes.add(d);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(22 + i % 3 * 9, 1.6, 8, 40), new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0x6ef3ff, emissiveIntensity: 0.6 })); ring.rotation.x = Math.PI / 2; ring.position.copy(d.position); ring.position.y = 3; landDomes.add(ring);
-    const t = new THREE.Mesh(new THREE.CylinderGeometry(3, 4, 60, 12), domeM); t.position.set(-150 + i * 76, 30, 30 + (i % 2) * 40); landDomes.add(t);
-    const l = new THREE.Mesh(new THREE.SphereGeometry(3, 10, 8), lightM); l.position.set(-150 + i * 76, 62, 30 + (i % 2) * 40); l.userData.blink = true; landDomes.add(l);
-  }
-  // the hangar door into the old repair base
-  const door = new THREE.Mesh(new THREE.BoxGeometry(70, 34, 30), domeM); door.position.set(0, 17, -40); landDomes.add(door);
-  const doorLit = new THREE.Mesh(new THREE.PlaneGeometry(50, 22), new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xffb060, emissiveIntensity: 1.2 })); doorLit.position.set(0, 14, -24.9); doorLit.rotation.y = Math.PI; landDomes.add(doorLit);
+  landDomes = buildMoonBase(THREE, RoundedBoxGeometry);
   landDomes.visible = false; world.add(landDomes);
   // the Moon's surface for landing and take-off: rolling grey dust with craters, a tiled texture up close
   const N3 = noise3(31), GS = 9000, GN = 220;
@@ -453,11 +443,7 @@ function setupCabin() {
   // servitor drones
   const drones = [];
   for (const s of [-1, 1]) {
-    const d = new THREE.Group();
-    d.add(new THREE.Mesh(new THREE.SphereGeometry(0.12, 24, 16), new THREE.MeshStandardMaterial({ color: 0x9aa3ad, metalness: 0.8, roughness: 0.3 })));
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.02, 8, 32), steel); ring.rotation.x = Math.PI / 2; d.add(ring);
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 8), new THREE.MeshStandardMaterial({ color: 0x002030, emissive: 0x6ef3ff, emissiveIntensity: 2.5 })); eye.position.set(0, 0.02, -0.11); d.add(eye);
-    for (const a of [-1, 1]) { const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.22, 6), steel); arm.position.set(a * 0.06, -0.16, -0.02); arm.rotation.z = a * 0.3; d.add(arm); }
+    const d = buildDrone(THREE, RoundedBoxGeometry);
     d.userData.s = s; add(d, s * 0.95, 1.15, 1.7); drones.push(d);
   }
   // outside: Earth, and the terraforming machines coming down on it
