@@ -5,6 +5,8 @@
 //  size and the same way round as the simple shapes it replaces.
 //  Parts that share a material are merged, so each prop is only a few draw calls.
 // ============================================================
+import { buildCog } from './cog.js';
+import { loadGlb } from './alienKit.js';
 const PI = Math.PI;
 
 function tex(THREE, w, h, draw, srgb = true) {
@@ -45,33 +47,13 @@ function worn(g, w, h, col, seed, k = 1) {
   for (let i = 0; i < 26 * k; i++) { g.strokeStyle = `rgba(${r() < 0.5 ? '255,255,255' : '0,0,0'},${0.08 + r() * 0.14})`; g.lineWidth = 1; const x = r() * w, y = r() * h; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 60, y + (r() - 0.5) * 24); g.stroke(); }
 }
 
-// ---------- medkit: a tough white navy first-aid case (0.34 x 0.2 x 0.24, sits on y = 0) ----------
-export function buildMedkit(THREE, RB) {
-  const k = kit(THREE);
-  const white = std(THREE, { map: tex(THREE, 256, 256, (g, w, h) => worn(g, w, h, '#e4e8ea', 5)), roughness: 0.42, metalness: 0.08 });
-  const red = std(THREE, { color: 0xb3161d, roughness: 0.45, metalness: 0.15 });
-  const dark = std(THREE, { color: 0x1d2024, roughness: 0.6, metalness: 0.3 });
-  const steel = std(THREE, { color: 0xa4abb2, roughness: 0.3, metalness: 1 });
-  const lit = glow(THREE, 0xff2a2a, 1.5), green = glow(THREE, 0x52ff8a, 2);
-  k.add(new RB(0.34, 0.1, 0.24, 3, 0.022), white, 0, 0.055, 0);
-  k.add(new RB(0.34, 0.082, 0.24, 3, 0.022), white, 0, 0.151, 0);
-  k.add(new RB(0.326, 0.012, 0.226, 1, 0.004), dark, 0, 0.108, 0);
-  for (const x of [-1, 1]) for (const z of [-1, 1]) {
-    k.add(new RB(0.05, 0.06, 0.05, 2, 0.014), red, x * 0.151, 0.033, z * 0.101);
-    k.add(new RB(0.05, 0.05, 0.05, 2, 0.014), red, x * 0.151, 0.172, z * 0.101);
-  }
-  for (const z of [-1, 1]) {
-    for (const x of [-0.085, 0.085]) { k.add(new RB(0.036, 0.052, 0.012, 2, 0.004), steel, x, 0.112, z * 0.123); k.add(new RB(0.024, 0.014, 0.01, 1, 0.003), dark, x, 0.097, z * 0.13); }
-    k.add(new RB(0.078, 0.078, 0.008, 2, 0.003), dark, 0, 0.1, z * 0.121);
-    k.add(new THREE.BoxGeometry(0.052, 0.017, 0.006), lit, 0, 0.1, z * 0.1265); k.add(new THREE.BoxGeometry(0.017, 0.052, 0.006), lit, 0, 0.1, z * 0.1266);
-    k.add(new THREE.SphereGeometry(0.005, 10, 8), green, 0.056, 0.152, z * 0.121);
-  }
-  k.add(new RB(0.15, 0.008, 0.15, 2, 0.003), dark, 0, 0.193, 0);
-  k.add(new THREE.BoxGeometry(0.11, 0.006, 0.036), lit, 0, 0.1985, 0); k.add(new THREE.BoxGeometry(0.036, 0.006, 0.11), lit, 0, 0.1987, 0);
-  // carry handle, folded down along the back edge
-  for (const x of [-0.06, 0.06]) k.add(new RB(0.016, 0.03, 0.022, 2, 0.004), steel, x, 0.2, 0.095);
-  k.add(new THREE.CylinderGeometry(0.009, 0.009, 0.12, 14), dark, 0, 0.211, 0.095, 0, 0, PI / 2);
-  return k.done();
+// ---------- medkit: Ryan's concept art as a real model (0.34 wide, sits on y = 0, faces +z) ----------
+let medkit = null;
+export function buildMedkit(THREE) {
+  const g = new THREE.Group();
+  medkit = medkit || loadGlb('medkit').catch(e => { medkit = null; throw e; });
+  medkit.then(f => { const m = f.scene.clone(true); m.traverse(o => { if (o.isMesh) o.material.color.setScalar(0.72); }); g.add(m); }).catch(() => { });   // a little darker: the torch is bright
+  return g;
 }
 
 // ---------- keycard: Ryan's concept art on a solid card (about 0.15 x 0.22, centred, both sides) ----------
@@ -125,16 +107,6 @@ export function buildKeycard(THREE, RB, color = 'blue') {
 }
 
 // ---------- the spare transformation cog in its open navy crate (0.6 x 0.36 x 0.45) ----------
-function cogShape(THREE, rIn, rOut, teeth, holes) {
-  const s = new THREE.Shape(), st = PI * 2 / teeth;
-  for (let i = 0; i < teeth; i++) {
-    const a = i * st;
-    for (const [f, r] of [[0, rIn], [0.22, rIn], [0.34, rOut], [0.66, rOut], [0.78, rIn]]) { const x = Math.cos(a + f * st) * r, y = Math.sin(a + f * st) * r; (i || f) ? s.lineTo(x, y) : s.moveTo(x, y); }
-  }
-  const hub = new THREE.Path(); hub.absarc(0, 0, rIn * 0.2, 0, PI * 2, true); s.holes.push(hub);
-  for (let i = 0; i < holes; i++) { const a = (i + 0.5) / holes * PI * 2, p = new THREE.Path(); p.absarc(Math.cos(a) * rIn * 0.6, Math.sin(a) * rIn * 0.6, rIn * 0.19, 0, PI * 2, true); s.holes.push(p); }
-  return s;
-}
 export function buildCogCrate(THREE, RB) {
   const k = kit(THREE);
   const paint = (label) => tex(THREE, 512, 300, (g, w, h) => {
@@ -160,19 +132,9 @@ export function buildCogCrate(THREE, RB) {
   // the lid, pulled off and leaning on one end
   k.add(new RB(0.03, W * 0.8, D, 2, 0.008), side, W / 2 + 0.1, 0.232, 0.02, 0, 0, 0.3);
   const g = k.done();
-  // the cog itself: brass teeth, a steel hub and a thin light ring
-  const brass = std(THREE, { color: 0xcf9f3c, metalness: 1, roughness: 0.24 }), hubM = std(THREE, { color: 0x596067, metalness: 1, roughness: 0.3 });
-  const c = kit(THREE);
-  c.add(new THREE.ExtrudeGeometry(cogShape(THREE, 0.16, 0.21, 14, 6), { depth: 0.045, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.007, bevelSegments: 2, curveSegments: 18 }), brass, 0, 0, -0.0225);
-  for (const z of [-1, 1]) {
-    c.add(new THREE.TorusGeometry(0.142, 0.006, 8, 48), hubM, 0, 0, z * 0.031);
-    c.add(new THREE.TorusGeometry(0.052, 0.004, 8, 32), glow(THREE, 0xffb84a, 2.4), 0, 0, z * 0.037);
-    for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2; c.add(new THREE.CylinderGeometry(0.008, 0.008, 0.012, 6), hubM, Math.cos(a) * 0.096, Math.sin(a) * 0.096, z * 0.032, PI / 2); }
-  }
-  const hub = new THREE.Shape(); hub.absarc(0, 0, 0.045, 0, PI * 2); const bore = new THREE.Path(); for (let i = 0; i <= 6; i++) { const a = -i / 6 * PI * 2; i ? bore.lineTo(Math.cos(a) * 0.02, Math.sin(a) * 0.02) : bore.moveTo(0.02, 0); } hub.holes.push(bore);
-  c.add(new THREE.ExtrudeGeometry(hub, { depth: 0.07, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 2, curveSegments: 24 }), hubM, 0, 0, -0.035);
-  const cog = c.done(); cog.userData.cog = true; cog.position.y = 0.62; g.add(cog);
-  const l = new THREE.PointLight(0xffd070, 0.8, 2.2, 2); l.position.y = 0.7; g.add(l);
+  // the cog itself: Ryan's concept art, with inner rings that turn in opposite directions (models/cog.js)
+  const cog = buildCog(THREE, { radius: 0.28 }); cog.position.y = 0.72; g.add(cog);
+  const l = new THREE.PointLight(0xffd9b0, 0.35, 2.2, 2); l.position.y = 1.2; g.add(l);
   return g;
 }
 
