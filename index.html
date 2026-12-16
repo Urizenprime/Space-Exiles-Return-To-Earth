@@ -21,14 +21,6 @@
 <meta name="apple-mobile-web-app-title" content="Space Exiles">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-<link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#000000">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="apple-mobile-web-app-title" content="Space Exiles">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 </head>
 <body>
 <div id="stage"><canvas id="gl"></canvas><canvas id="game" tabindex="0"></canvas></div>
@@ -41,18 +33,6 @@
 <script src="js/dungeon.js"></script>
 <script src="js/main.js"></script>
 <script type="module" src="js/gfx3d.js"></script>
-<script>
-if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  // A returning player opens the saved copy at once. If a newer version finishes downloading while they
-  // are still on the title screen (or in the first 20 s), reload once so they play the new one now, not next time.
-  var hadSW = !!navigator.serviceWorker.controller, t0 = Date.now();
-  navigator.serviceWorker.addEventListener('controllerchange', function () {
-    var onTitle = false; try { onTitle = Game.scene.name === 'title'; } catch (e) { }
-    if (hadSW && (onTitle || Date.now() - t0 < 20000) && !sessionStorage.getItem('se-reloaded')) { sessionStorage.setItem('se-reloaded', '1'); location.reload(); }
-  });
-  navigator.serviceWorker.register('sw.js').then(function (r) { r.update(); }).catch(function () {});
-}
-</script>
 <script>
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   // A returning player opens the saved copy at once. If a newer version finishes downloading while they
