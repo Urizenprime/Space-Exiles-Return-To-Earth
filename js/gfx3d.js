@@ -19,7 +19,10 @@ import { buildRedComet } from '../models/redcomet.js';
 import { buildSteamship } from '../models/steamship.js';
 import { setupDungeon } from './dungeon3d.js';
 import { buildDuster } from '../models/duster.js';
+import { buildDrone, buildMoonBase } from '../models/props.js';
 import { loadAlien } from '../models/alienKit.js';
+import { makeArtemis3D } from '../models/artemis3d.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const G = window.GFX = { ready: false, view: null, error: null, quality: 1 };
 const glCanvas = document.getElementById('gl');
@@ -247,18 +250,7 @@ function setupCockpit() {
   const inner = new THREE.MeshBasicMaterial({ color: 0xffe0d0, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   for (let i = 0; i < 6; i++) { const b = new THREE.Group(); const o = new THREE.Mesh(beamGeo, outer), c = new THREE.Mesh(beamGeo, inner); c.scale.set(0.35, 0.35, 1); b.add(o, c); b.visible = false; o.frustumCulled = c.frustumCulled = false; beams.add(b); }
   // the old rebel base on the Moon: domes and towers for the landing
-  landDomes = new THREE.Group();
-  const domeM = new THREE.MeshStandardMaterial({ color: 0x3d4248, metalness: 0.6, roughness: 0.5 });
-  const lightM = new THREE.MeshStandardMaterial({ color: 0x300000, emissive: 0xff3030, emissiveIntensity: 3 });
-  for (let i = 0; i < 6; i++) {
-    const d = new THREE.Mesh(new THREE.SphereGeometry(22 + i % 3 * 9, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2), domeM); d.position.set(-190 + i * 76, 0, (i % 2) * 60); landDomes.add(d);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(22 + i % 3 * 9, 1.6, 8, 40), new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0x6ef3ff, emissiveIntensity: 0.6 })); ring.rotation.x = Math.PI / 2; ring.position.copy(d.position); ring.position.y = 3; landDomes.add(ring);
-    const t = new THREE.Mesh(new THREE.CylinderGeometry(3, 4, 60, 12), domeM); t.position.set(-150 + i * 76, 30, 30 + (i % 2) * 40); landDomes.add(t);
-    const l = new THREE.Mesh(new THREE.SphereGeometry(3, 10, 8), lightM); l.position.set(-150 + i * 76, 62, 30 + (i % 2) * 40); l.userData.blink = true; landDomes.add(l);
-  }
-  // the hangar door into the old repair base
-  const door = new THREE.Mesh(new THREE.BoxGeometry(70, 34, 30), domeM); door.position.set(0, 17, -40); landDomes.add(door);
-  const doorLit = new THREE.Mesh(new THREE.PlaneGeometry(50, 22), new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xffb060, emissiveIntensity: 1.2 })); doorLit.position.set(0, 14, -24.9); doorLit.rotation.y = Math.PI; landDomes.add(doorLit);
+  landDomes = buildMoonBase(THREE, RoundedBoxGeometry);
   landDomes.visible = false; world.add(landDomes);
   // the Moon's surface for landing and take-off: rolling grey dust with craters, a tiled texture up close
   const N3 = noise3(31), GS = 9000, GN = 220;
@@ -372,8 +364,30 @@ const PD = 60, PFOV = 38;
 G.plane = (x, y, z = 0) => { const k = 2 * PD * Math.tan(PFOV * Math.PI / 360) / 540 * (PD - z) / PD; return [(x - W / 2) * k, -(y - 270) * k, z]; };
 G.planeScale = (z = 0) => 2 * PD * Math.tan(PFOV * Math.PI / 360) / 540 * (PD - z) / PD;   // 3D units per game pixel
 G.planeCam = { p: [0, 0, PD], t: [0, 0, 0], fov: PFOV };
+// 3D Artemis (Ryan: she first appears in 3D once the ship is repaired). Loaded in the background.
+let artemis3d = null, artemisState = {};
+function loadArtemis3D() {
+  return new GLTFLoader().loadAsync(window.ARTEMIS_GLB_URL || 'models/glb/artemis.glb').then(gltf => {   // ARTEMIS_GLB_URL: game-link copy only
+    artemis3d = makeArtemis3D(THREE, gltf); artemis3d.setHologram(true); artemis3d.group.visible = false;
+    artemis3d.root = new THREE.Group(); artemis3d.root.add(artemis3d.group); cs.add(artemis3d.root);
+    G.artemis3d = true;
+  }).catch(e => console.warn('3D Artemis', e));
+}
+function artemisFrame(dt, a) {
+  if (!artemis3d) return;
+  artemis3d.root.visible = !!a; if (!a) return;
+  const k = (a.h || 230) * G.planeScale(0) / 2;   // she is 2 units tall
+  const p = G.plane(a.x, a.y); artemis3d.root.position.set(p[0], p[1] + k, 4); artemis3d.root.scale.setScalar(k);
+  artemis3d.root.rotation.y = a.turn || 0.25; artemis3d.group.visible = true;
+  if (a.emotion) artemis3d.setEmotion(a.emotion);
+  artemis3d.setTalking(!!a.talking);
+  if (a.move && a.move !== artemisState.move) artemis3d.play(a.move);
+  artemisState.move = a.move;
+  artemis3d.update(dt);
+}
 function cometFrame(dt, st) {
   comet.update(dt, st.mode || 0);
+  artemisFrame(dt, st.artemis);
   const g = comet.group;
   g.position.set(...(st.pos || [0, 0, 0]));
   if (st.dir2d != null) {
@@ -453,11 +467,7 @@ function setupCabin() {
   // servitor drones
   const drones = [];
   for (const s of [-1, 1]) {
-    const d = new THREE.Group();
-    d.add(new THREE.Mesh(new THREE.SphereGeometry(0.12, 24, 16), new THREE.MeshStandardMaterial({ color: 0x9aa3ad, metalness: 0.8, roughness: 0.3 })));
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.02, 8, 32), steel); ring.rotation.x = Math.PI / 2; d.add(ring);
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 8), new THREE.MeshStandardMaterial({ color: 0x002030, emissive: 0x6ef3ff, emissiveIntensity: 2.5 })); eye.position.set(0, 0.02, -0.11); d.add(eye);
-    for (const a of [-1, 1]) { const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.22, 6), steel); arm.position.set(a * 0.06, -0.16, -0.02); arm.rotation.z = a * 0.3; d.add(arm); }
+    const d = buildDrone(THREE, RoundedBoxGeometry);
     d.userData.s = s; add(d, s * 0.95, 1.15, 1.7); drones.push(d);
   }
   // outside: Earth, and the terraforming machines coming down on it
@@ -487,7 +497,7 @@ function cabinFrame(dt, st) {
   c.cam.fov = lerp3(68, 58, k);
   const sk = (t * 0.35) % 1; c.beam.position.z = lerp3(0.4, 2.0, sk); c.beamLight.position.z = c.beam.position.z;
   const blink = (t * 2 % 1) < 0.5; c.warn.intensity = blink ? 2.2 : 0.1; c.warnM.emissiveIntensity = blink ? 3 : 0.2;
-  for (const d of c.drones) { const s = d.userData.s; d.position.set(s * 0.95 + Math.sin(t * 1.3 + s) * 0.05, 1.15 + Math.cos(t * 1.7 + s) * 0.04, 1.7); d.lookAt(c.cam.position); d.rotateY(Math.PI); }
+  for (const d of c.drones) { const s = d.userData.s; d.position.set(s * 0.95 + Math.sin(t * 1.3 + s) * 0.05, 1.15 + Math.cos(t * 1.7 + s) * 0.04, 1.7); d.lookAt(c.cam.position); d.rotateY(Math.PI); d.userData.sway(t + s * 5); }
   c.earth.rotation.y += dt * 0.01;
   c.eMat.color.setRGB(1, 1, 1).lerp(new THREE.Color(0xe0b070), Math.min(1, (st.sand || 0) * 0.8));
   for (const g of c.tfs) { g.visible = !!st.view; if (st.view) { const u = g.userData; u.y -= dt * u.sp; if (u.y < 3) u.y = 12; g.position.set(u.x, u.y, u.z); } }
@@ -605,6 +615,7 @@ function bakeSteamship() {
       const cd = { dusters: four.map(e => ({ p: [e.x / 30, 0, -20], dir2d: 0 })) }; cometFrame(0.016, cd); await Promise.all(xDusters.list.map(d => d.ready)); r = cometFrame(0.016, cd); await renderer.compileAsync(r.scene, r.camera);
       xDusters.list.forEach(d => d.group.visible = false);
       G.warm = true;
+      loadArtemis3D();
     } catch (e) { console.warn('3D warm-up', e); }
   } catch (e) {
     console.error('3D failed, using 2D art', e);

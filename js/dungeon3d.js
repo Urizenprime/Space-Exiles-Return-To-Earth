@@ -10,6 +10,7 @@
 // ============================================================
 import { buildGrainwraith } from '../models/grainwraith.js';
 import { buildColossus } from '../models/colossus.js';
+import { buildMedkit, buildKeycard, buildCogCrate } from '../models/props.js';
 
 export function setupDungeon(THREE, renderer, H) {
   const { canvasTex, seeded, noise3 } = H;
@@ -146,37 +147,7 @@ export function setupDungeon(THREE, renderer, H) {
   for (const k of 'DLBE') doorMat[k] = new THREE.MeshStandardMaterial({ map: doorTex(k), emissiveMap: doorEm(k), emissive: 0xffffff, emissiveIntensity: 1.3, metalness: 0.6, roughness: 0.45, bumpMap: metalWall.bump, bumpScale: 1 });
 
   // ---------------- pickups, the mechanic, bolts, sand ----------------
-  function makeMedkit() {
-    const g = new THREE.Group();
-    const box = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.2, 0.24), new THREE.MeshStandardMaterial({ color: 0xe8ecef, roughness: 0.4, metalness: 0.1 })); box.position.y = 0.1; g.add(box);
-    const cm = new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2a2a, emissiveIntensity: 1.2 });
-    for (const [w, d] of [[0.16, 0.05], [0.05, 0.16]]) { const c = new THREE.Mesh(new THREE.BoxGeometry(w, 0.01, d), cm); c.position.y = 0.205; g.add(c); }
-    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.012, 6, 12, Math.PI), M.frame); handle.position.set(0, 0.2, 0); handle.rotation.y = Math.PI / 2; g.add(handle);
-    return g;
-  }
-  function makeKeycard() {
-    const g = new THREE.Group();
-    const card = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.008), new THREE.MeshStandardMaterial({ color: 0x1d4fb8, metalness: 0.3, roughness: 0.3 })); g.add(card);
-    const stripe = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.025), new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0x6ef3ff, emissiveIntensity: 2 })); stripe.position.z = 0.005; stripe.position.y = 0.03; g.add(stripe);
-    const chip = new THREE.Mesh(new THREE.PlaneGeometry(0.04, 0.03), new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 1, roughness: 0.3 })); chip.position.set(-0.06, -0.03, 0.005); g.add(chip);
-    const halo = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.2, 32), new THREE.MeshBasicMaterial({ color: 0x6ef3ff, transparent: true, opacity: 0.35, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })); halo.userData.halo = true; g.add(halo);
-    return g;
-  }
-  function gearShape(rIn, rOut, teeth) {
-    const s = new THREE.Shape();
-    for (let i = 0; i < teeth * 4; i++) { const a = i / (teeth * 4) * Math.PI * 2, r = (i % 4 < 2) ? rOut : rIn; i ? s.lineTo(Math.cos(a) * r, Math.sin(a) * r) : s.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
-    const hole = new THREE.Path(); hole.absarc(0, 0, rIn * 0.35, 0, Math.PI * 2, true); s.holes.push(hole);
-    return s;
-  }
-  function makeCogCrate() {
-    const g = new THREE.Group();
-    const crateM = new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (c, w, h) => { c.fillStyle = '#3f4a3a'; c.fillRect(0, 0, w, h); c.strokeStyle = '#2a3227'; c.lineWidth = 14; c.strokeRect(7, 7, w - 14, h - 14); c.fillStyle = 'rgba(235,235,220,0.8)'; c.font = 'bold 30px sans-serif'; c.fillText('G.N. SPARES', 34, 140); c.font = 'bold 18px sans-serif'; c.fillText('TRANSFORM COG  MK II', 30, 175); }), roughness: 0.8, metalness: 0.2 });
-    const crate = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.36, 0.45), crateM); crate.position.y = 0.18; g.add(crate);
-    const cog = new THREE.Mesh(new THREE.ExtrudeGeometry(gearShape(0.16, 0.21, 12), { depth: 0.06, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.01, bevelSegments: 2 }), new THREE.MeshStandardMaterial({ color: 0xc9a24a, metalness: 1, roughness: 0.25 }));
-    cog.userData.cog = true; cog.position.y = 0.62; g.add(cog);
-    const glow = new THREE.PointLight(0xffd070, 0.8, 2.2, 2); glow.position.y = 0.7; g.add(glow);
-    return g;
-  }
+  const makeMedkit = () => buildMedkit(THREE, H.RoundedBox), makeKeycard = () => buildKeycard(THREE, H.RoundedBox), makeCogCrate = () => buildCogCrate(THREE, H.RoundedBox);
   // the "navy mechanic" (really a Grainwraith wearing a human face)
   function makeMechanic() {
     const g = new THREE.Group();

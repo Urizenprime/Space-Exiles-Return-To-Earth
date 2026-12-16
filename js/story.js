@@ -578,7 +578,7 @@ SCENES.quest1space = () => new SpaceBattle({
 
 // the cockpit view near the Moon's surface: alt = height above the base, pitch < 0 looks down
 function moonGround(alt, pitch, roll, speed) {
-  const z = 520;
+  const z = 600;   // far enough ahead that the base sits above the dash, not behind it
   return { yaw: 0, pitch, roll, speed, shield: 0.85, mood: 'holo', mode: 0, ground: { p: [0, -alt, z] }, base: { p: [0, -alt, z] } };
 }
 
@@ -600,7 +600,7 @@ SCENES.landing = () => {
   // 3D: drop toward the real Moon surface and the old base's domes, from the cockpit
   s.gl3d = () => {
     const k = ease(Math.min(1, s.t / 5)), alt = lerp(520, 14, k);
-    return ['cockpit', moonGround(alt, lerp(-0.45, -0.08, k), Math.sin(s.t * 3) * 0.02, lerp(160, 0, k))];
+    return ['cockpit', moonGround(alt, lerp(-0.5, -0.2, k), Math.sin(s.t * 3) * 0.02, lerp(160, 0, k))];
   };
   s.draw = () => {
     const k = Math.min(1, s.t / 5);
@@ -637,7 +637,7 @@ SCENES.flyout = () => {
   ], () => Game.go('ending'));
   s.update = dt => { s.t += dt; s.dlg.update(dt); };
   s.gl3d = () => {
-    const k = ease(Math.min(1, s.t / 6)), st = moonGround(lerp(14, 1400, k), lerp(0, 0.45, k), 0, lerp(0, 300, k));
+    const k = ease(Math.min(1, s.t / 6)), st = moonGround(lerp(14, 1400, k), lerp(-0.2, 0.45, k), 0, lerp(0, 300, k));
     st.earth = { p: [-300, 1500, 2600], r: 420 };   // Earth hanging over the horizon as you climb out
     return ['cockpit', st];
   };
@@ -665,20 +665,20 @@ SCENES.ending = () => {
   s.exit = () => Sfx.stopHum();
   s.say = 'Swapping the jammed cog for the spare from the repair base...';
   s.update = dt => {
-    s.t += dt;
+    s.t += dt; s.talkT = Math.max(0, (s.talkT || 0) - dt);
     const wt = use3D() ? 3.2 : 1.1;   // the 3D model's 5-step transformation needs a little longer
     s.wing += clamp(s.wingTarget - s.wing, -dt / wt, dt / wt);
     if (s.step === 'fit') {
       s.fit += dt / 4;
       if ((s.t * 6 | 0) % 2 === 0 && Math.random() < 0.1) Sfx.tone(rand(200, 600), 0.05, 'square', 0.04);
-      if (s.fit >= 1) { s.step = 'transform'; Sfx.good(); s.say = `Cog repaired! Press ${Input.btn('transform')} to TRANSFORM into travel mode.`; }
+      if (s.fit >= 1) { s.step = 'transform'; Sfx.good(); s.talkT = 3; s.move = 'Wave'; s.say = `Cog repaired! Press ${Input.btn('transform')} to TRANSFORM into travel mode.`; }
     } else if (s.step === 'transform') {
       if (Input.pressed('transform') || (Input.lastDevice === 'pad' && Input.pressed('confirm') && false)) {
         s.wingTarget = 1; Sfx.transform(); s.step = 'transforming'; s.tt = 0;
       }
     } else if (s.step === 'transforming') {
       s.tt += dt;
-      if (s.tt > (use3D() ? 3.4 : 1.4)) { s.step = 'ready'; s.say = `Travel mode! Wings back, guns away, jump drive online. Hold ${Input.btn('confirm')} to JUMP. (${Input.btn('transform')} switches modes.)`; }
+      if (s.tt > (use3D() ? 3.4 : 1.4)) { s.step = 'ready'; s.talkT = 4; s.move = 'Cheer'; s.say = `Travel mode! Wings back, guns away, jump drive online. Hold ${Input.btn('confirm')} to JUMP. (${Input.btn('transform')} switches modes.)`; }
     } else if (s.step === 'ready') {
       if (Input.pressed('transform')) { s.wingTarget = s.wingTarget ? 0 : 1; Sfx.transform(); }
       const canJump = s.wingTarget === 1 && Math.abs(s.wing - 1) < 0.01;
@@ -703,6 +703,8 @@ SCENES.ending = () => {
       moon: { p: GFX.plane(W - 140, 120, -400), r: 70 * GFX.planeScale(-400) },
       earth: { p: GFX.plane(-200, 640, -900), r: 520 * GFX.planeScale(-900) },
       cam: GFX.planeCam,
+      // the ship is fixed: Artemis appears as a full 3D hologram
+      artemis: s.step !== 'fit' ? { x: 96, y: H - 116, h: 250, emotion: 'happy', talking: s.talkT > 0, move: s.move } : null,
     }];
   };
   s.draw = () => {
@@ -747,7 +749,7 @@ SCENES.ending = () => {
       ctx.fillStyle = '#123'; ctx.fillRect(W - 340, 226, 280, 24);
       ctx.fillStyle = '#6ef3ff'; ctx.fillRect(W - 340, 226, 280 * Math.min(1, s.hold / 1.2), 24);
     }
-    drawArtemis(90, H - 40, 0.55, t);
+    if (!(g3 && GFX.artemis3d && s.step !== 'fit')) drawArtemis(90, H - 40, 0.55, t);   // 2D card until the ship is fixed
     panel(140, H - 112, W - 170, 96, { stroke: '#6ef3ff' });
     text('ARTEMIS', 160, H - 104, { size: 18, color: '#6ef3ff' });
     { const f = fitWrap(s.say, W - 220, 22, 2); f.lines.slice(0, 2).forEach((l, i) => text(l, 160, H - 80 + i * (f.size + 6), { size: f.size, weight: 'normal', max: W - 200 })); }
