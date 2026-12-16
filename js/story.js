@@ -582,6 +582,58 @@ function moonGround(alt, pitch, roll, speed) {
   return { yaw: 0, pitch, roll, speed, shield: 0.85, mood: 'holo', mode: 0, ground: { p: [0, -alt, z] }, base: { p: [0, -alt, z] } };
 }
 
+// ---------- ON FOOT: from the landing pad, across the dust, into the hangar (first person, 3D only) ----------
+SCENES.surface = () => {
+  const s = { t: 0, x: -8.5, z: -40, pa: Math.PI / 2 - 0.15, pitch: -0.05, bob: 0, walk: 0, open: 0, fade: 0, msg: null, msgT: 0, said: {} };
+  const say = (k, txt, dur = 5) => { if (s.said[k]) return; s.said[k] = true; s.msg = txt; s.msgT = dur; Sfx.tone(1300, 0.05, 'sine', 0.05); };
+  s.lock = true;
+  s.enter = () => { Input.wantLock = true; Sfx.noise(1.2, 0.08, 200, 600); };
+  s.exit = () => releaseLock();
+  s.update = dt => {
+    s.t += dt; s.msgT -= dt;
+    if (!use3D()) { Game.go('dungeon'); return; }
+    if (s.t > 0.6) say('out', "Suit seal is green. Low gravity out here, so mind your step. The hangar into the old repair base is straight ahead.", 6);
+    if (s.fade > 0) { s.fade += dt / 0.9; if (s.fade >= 1) Game.go('dungeon'); return; }
+    const m = Input.move(), l = Input.look();
+    s.pa += Input.mouse.dx * 0.0028 + l.x * 2.6 * dt;
+    s.pitch = clamp(s.pitch - Input.mouse.dy * 0.002 - l.y * 1.6 * dt, -0.6, 0.5);
+    const ca = Math.cos(s.pa), sa = Math.sin(s.pa), sp = 3.4 * dt, fwd = -m.y, side = m.x;
+    let nx = s.x + (ca * fwd - sa * side) * sp, nz = s.z + (sa * fwd + ca * side) * sp;
+    // keep to the open ground in front of the base; the hangar's walls, the parked ship
+    nx = clamp(nx, -30, 30); nz = clamp(nz, -62, -9.6);
+    if (nz > -22.5 && Math.abs(nx) > 9.6) { if (s.z <= -22.5) nz = -22.5; else nx = clamp(nx, -9.6, 9.6); }
+    const dx = nx - 0, dz = nz + 42.4, d = Math.hypot(dx, dz * 1.6);
+    if (d < 7.5) { const k = 7.5 / Math.max(d, 0.01); nx = dx * k; nz = -42.4 + dz * k; }
+    s.walk = Math.hypot(nx - s.x, nz - s.z) / Math.max(dt, 1e-3);
+    s.x = nx; s.z = nz;
+    if (s.walk > 0.5) { s.bob += dt * 5.5; if (Math.sin(s.bob) > 0.98) Sfx.tone(90, 0.06, 'sine', 0.03); }   // slow, bouncy Moon steps
+    if (s.z > -26) say('door', "Inner doors are on emergency power... there. In you go, Ash.", 4);
+    s.open = clamp(s.open + (s.z > -24 ? dt / 1.4 : -dt / 1.4), 0, 1);
+    if (s.z > -10.2 && s.open > 0.9) s.fade = 0.001;
+  };
+  s.gl3d = () => {
+    const onPad = Math.hypot(s.x, s.z + 42.4) < 13.6 ? 0.74 : 0;   // the landing pad is a low platform
+    s.eye = (s.eye == null ? onPad : s.eye + (onPad - s.eye) * 0.2);
+    return ['surface', { x: s.x, z: s.z, pa: s.pa, pitch: s.pitch, bob: s.eye + Math.abs(Math.sin(s.bob)) * 0.09, open: s.open }];
+  };
+  s.draw = () => {
+    panel(W - 420, 16, 404, 50, { stroke: '#ffd04a' });
+    text('▸ Walk into the repair base hangar', W - 404, 30, { max: 372, size: 19, color: '#ffe9a8' });
+    if (s.t < 8) text(Input.btn('move') + ' walk   ' + Input.btn('look') + ' look', W / 2, H - 40, { size: 18, align: 'center', color: '#aab4c0' });
+    if (s.msg && s.msgT > 0) {
+      drawArtemis(56, 170, 0.6, s.t);
+      const lines = wrapLines(s.msg, 540, 22, 'normal');
+      panel(100, 100, 580, 40 + lines.length * 26, { stroke: '#6ef3ff' });
+      text('ARTEMIS', 118, 108, { size: 17, color: '#6ef3ff' });
+      lines.forEach((l, i) => text(l, 118, 132 + i * 26, { size: 22, weight: 'normal' }));
+    }
+    // a faint helmet visor edge
+    const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.55, W / 2, H / 2, H * 1.05); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.55)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    if (s.fade > 0) { ctx.fillStyle = `rgba(255,190,120,${Math.min(1, s.fade)})`; ctx.fillRect(0, 0, W, H); }
+  };
+  return s;
+};
+
 // ---------- LANDING on the dark side of the Moon (no air: black sky, grey dust) ----------
 SCENES.landing = () => {
   const s = { t: 0 };
@@ -593,7 +645,7 @@ SCENES.landing = () => {
       { who: 'ARTEMIS', text: "Touchdown. The repair base entrance is just ahead. Nobody's been down there since the Moon War... supposedly." },
       { who: 'ARTEMIS', text: "Watch for sand where sand shouldn't be. Grainwraiths can scatter on the wind and pull themselves back together somewhere else." },
       { who: 'ARTEMIS', text: "And they can look human for a little while. If someone seems friendly, be careful. I'll be in your ear the whole time." },
-    ], () => Game.go('dungeon'));
+    ], () => Game.go(use3D() ? 'surface' : 'dungeon'));   // in 3D, climb out and walk to the base (Ryan's son's idea)
     if (s.dlg) s.dlg.update(dt);
     else if (s.t > 0.5 && (Input.pressed('confirm') || Input.mouse.clicked)) s.t = 5;
   };

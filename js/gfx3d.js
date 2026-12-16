@@ -364,6 +364,58 @@ const PD = 60, PFOV = 38;
 G.plane = (x, y, z = 0) => { const k = 2 * PD * Math.tan(PFOV * Math.PI / 360) / 540 * (PD - z) / PD; return [(x - W / 2) * k, -(y - 270) * k, z]; };
 G.planeScale = (z = 0) => 2 * PD * Math.tan(PFOV * Math.PI / 360) / 540 * (PD - z) / PD;   // 3D units per game pixel
 G.planeCam = { p: [0, 0, PD], t: [0, 0, 0], fov: PFOV };
+
+// ============================================================
+//  VIEW: ON FOOT ON THE MOON (from the landing pad to the hangar), first person
+//  The Moon base model is built at 0.4 scale so its hangar is a real walk-in size.
+// ============================================================
+const SURF_K = 0.4;
+let surf = null;
+function setupSurface() {
+  if (surf) return surf;
+  const sc = new THREE.Scene(); sc.background = starfield();
+  // far side of the Moon: no Earth in the sky, only starlight, the base's floodlights and Ash's helmet lamp
+  sc.add(new THREE.HemisphereLight(0x8a96b8, 0x2a2826, 0.9));
+  const star = new THREE.DirectionalLight(0xb8c6ff, 1.1); star.position.set(-40, 60, -30); sc.add(star, star.target);
+  const pm = new THREE.PMREMGenerator(renderer); sc.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; sc.environmentIntensity = 0.25;
+  // grey dust, flat round the base, rolling and cratered further out
+  const N3 = noise3(57), GS = 1400, GN = 180, gg = new THREE.PlaneGeometry(GS, GS, GN, GN); gg.rotateX(-Math.PI / 2);
+  const pa = gg.attributes.position;
+  for (let i = 0; i < pa.count; i++) { const x = pa.getX(i), z = pa.getZ(i) - 20, d = Math.hypot(x, z * 0.8); const far = Math.min(1, Math.max(0, (d - 45) / 80)); pa.setY(i, ((N3(x / 60, 0, z / 60) - 0.5) * 18 + (N3(x / 12, 3, z / 12) - 0.5) * 2) * far + (N3(x / 3, 7, z / 3) - 0.5) * 0.12); }
+  gg.computeVertexNormals();
+  const gmap = moonMat.map.clone(), gbump = moonMat.bumpMap.clone();
+  for (const t of [gmap, gbump]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(90, 90); t.needsUpdate = true; }
+  const ground = new THREE.Mesh(gg, new THREE.MeshStandardMaterial({ map: gmap, bumpMap: gbump, bumpScale: 2, color: 0x9a9a96, roughness: 1 }));
+  ground.receiveShadow = true; sc.add(ground);
+  const base = buildMoonBase(THREE, RoundedBoxGeometry); base.scale.setScalar(SURF_K); sc.add(base);
+  // the inner hangar doors (they slide apart as you walk up)
+  const doorM = new THREE.MeshStandardMaterial({ color: 0x4c535a, metalness: 0.6, roughness: 0.45 });
+  const leaves = [-1, 1].map(sd => { const m = new THREE.Mesh(new THREE.BoxGeometry(10.2, 10.4, 0.4), doorM); m.position.set(sd * 5.1, 5.6, -9.0); sc.add(m); return m; });
+  const stripeM = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xd8a11e, emissiveIntensity: 0.6 });
+  for (const l of leaves) { const st2 = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.4, 0.45), stripeM); st2.position.y = -4.6; l.add(st2); }
+  // floodlights on the hangar and the pad
+  const flood = new THREE.SpotLight(0xffe2b8, 900, 70, 0.75, 0.6, 1.6); flood.position.set(0, 13, -24); flood.target.position.set(0, 0, -42); sc.add(flood, flood.target);
+  const inside = new THREE.PointLight(0xffa050, 60, 26, 1.6); inside.position.set(0, 6, -12); sc.add(inside);
+  // the Red Comet parked on the pad, battle mode (the cog is still jammed)
+  const ship = buildRedComet(THREE); sc.add(ship.group); ship.update(0.016, 0);
+  ship.group.updateMatrixWorld(true);
+  { const b = new THREE.Box3().setFromObject(ship.group), sz = b.getSize(V()); const k = 13 / Math.max(sz.x, sz.z); ship.group.scale.setScalar(k);
+    ship.group.updateMatrixWorld(true); const b2 = new THREE.Box3().setFromObject(ship.group); ship.group.position.set(0, 1.2 - b2.min.y, -42.4); ship.group.rotation.y = 0.35; }
+  // Ash's helmet lamp
+  const cam = new THREE.PerspectiveCamera(70, 16 / 9, 0.05, 1500); sc.add(cam);
+  const lamp = new THREE.SpotLight(0xf0f4ff, 30, 30, 0.5, 0.5, 1.5); lamp.position.set(0.2, 0.1, 0); cam.add(lamp, lamp.target); lamp.target.position.set(0, -0.15, -1);
+  surf = { sc, cam, leaves, base, ship };
+  return surf;
+}
+function surfaceFrame(dt, st) {
+  const S = setupSurface();
+  S.cam.position.set(st.x, 1.65 + (st.bob || 0), st.z);
+  S.cam.lookAt(st.x + Math.cos(st.pa) * Math.cos(st.pitch || 0), 1.65 + (st.bob || 0) + Math.sin(st.pitch || 0), st.z + Math.sin(st.pa) * Math.cos(st.pitch || 0));
+  const k = ease3(st.open || 0);
+  S.leaves[0].position.x = -5.1 - k * 9.8; S.leaves[1].position.x = 5.1 + k * 9.8;
+  for (const c of S.base.children) if (c.userData.blink) c.material.emissiveIntensity = (performance.now() % 1000) < 500 ? 3 : 0.2;
+  return { scene: S.sc, camera: S.cam };
+}
 // 3D Artemis (Ryan: she first appears in 3D once the ship is repaired). Loaded in the background.
 let artemis3d = null, artemisState = {};
 function loadArtemis3D() {
@@ -526,7 +578,7 @@ G.render = (dt, view, st) => {
   const q = Math.min(1, MAX_H / gc.height) * G.quality;   // never draw 3D taller than MAX_H pixels (a 4K TV would be 4x the work)
   const w = Math.max(1, Math.round(gc.width * q)), h = Math.max(1, Math.round(gc.height * q));
   if (glCanvas.width !== w || glCanvas.height !== h) renderer.setSize(w, h, false);
-  const r = view === 'cockpit' ? cockpitFrame(dt, st || {}) : view === 'dungeon' ? dungeon.frame(dt, st) : view === 'cabin' ? cabinFrame(dt, st || {}) : cometFrame(dt, st || {});
+  const r = view === 'cockpit' ? cockpitFrame(dt, st || {}) : view === 'dungeon' ? dungeon.frame(dt, st) : view === 'cabin' ? cabinFrame(dt, st || {}) : view === 'surface' ? surfaceFrame(dt, st || {}) : cometFrame(dt, st || {});
   r.camera.aspect = w / h; r.camera.updateProjectionMatrix();
   if (r.world) {
     // pass 1: space, planets, ships (no cockpit)   pass 2: the cockpit on top
@@ -615,6 +667,7 @@ function bakeSteamship() {
       const cd = { dusters: four.map(e => ({ p: [e.x / 30, 0, -20], dir2d: 0 })) }; cometFrame(0.016, cd); await Promise.all(xDusters.list.map(d => d.ready)); r = cometFrame(0.016, cd); await renderer.compileAsync(r.scene, r.camera);
       xDusters.list.forEach(d => d.group.visible = false);
       G.warm = true;
+      try { r = surfaceFrame(0.016, { x: 0, z: -60, pa: Math.PI / 2 }); await renderer.compileAsync(r.scene, r.camera); } catch (e) { console.warn('surface', e); }
       loadArtemis3D();
     } catch (e) { console.warn('3D warm-up', e); }
   } catch (e) {
