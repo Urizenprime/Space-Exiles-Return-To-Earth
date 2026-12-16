@@ -8,6 +8,8 @@
 //
 //  Map cell (x, y) -> 3D (x, height, y). One cell is about 2.5 m.
 // ============================================================
+import { buildCargoLift } from '../models/cargolift.js';
+import { buildBlastDoor } from '../models/blastdoor.js';
 import { buildGrainwraith } from '../models/grainwraith.js';
 import { buildColossus } from '../models/colossus.js';
 import { buildMedkit, buildKeycard, buildCogCrate } from '../models/props.js';
@@ -126,36 +128,6 @@ export function setupDungeon(THREE, renderer, H) {
 
   // ---------------- doors ----------------
   const lockOf = c => Object.values(window.KEYCARDS || {}).find(k => k.door === c), LOCKS = Object.values(window.KEYCARDS || {}).map(k => k.door).join('');
-  function doorTex(kind) {
-    return canvasTex(256, 256, (g, w, h) => {
-      const base = { D: '#4c535a', B: '#3b4048', E: '#30363c' }[kind] || '#3a4048', lock = lockOf(kind);
-      g.fillStyle = base; g.fillRect(0, 0, w, h);
-      const r = seeded(kind.charCodeAt(0)); grime(g, w, h, r, 0.3);
-      if (kind === 'D') { for (let i = -4; i < 12; i++) { g.fillStyle = i % 2 ? '#e7b416' : '#151515'; g.beginPath(); g.moveTo(i * 24, 0); g.lineTo(i * 24 + 24, 0); g.lineTo(i * 24 + 54, 30); g.lineTo(i * 24 + 30, 30); g.fill(); } g.fillStyle = '#16181b'; g.fillRect(126, 30, 4, 226); }
-      if (lock) {   // a keycard door: big panels and bars in the card's colour, with a card reader in the middle
-        g.fillStyle = lock.css; g.fillRect(0, 0, w, 26); g.fillRect(0, h - 26, w, 26); g.fillRect(14, 40, 26, h - 80); g.fillRect(w - 40, 40, 26, h - 80);
-        g.fillStyle = 'rgba(0,0,0,0.35)'; for (let y = 52; y < h - 46; y += 22) { g.fillRect(14, y, 26, 5); g.fillRect(w - 40, y, 26, 5); }
-        g.fillStyle = '#0e1013'; g.fillRect(126, 0, 4, h); g.fillRect(78, 78, 100, 100); g.strokeStyle = lock.css; g.lineWidth = 6; g.strokeRect(81, 81, 94, 94);
-      }
-      if (kind === 'B') { g.translate(128, 128); g.fillStyle = '#8a7340'; for (let i = 0; i < 10; i++) { g.rotate(Math.PI / 5); g.fillRect(-12, -78, 24, 26); } g.beginPath(); g.arc(0, 0, 58, 0, 7); g.fill(); g.fillStyle = base; g.beginPath(); g.arc(0, 0, 22, 0, 7); g.fill(); g.setTransform(1, 0, 0, 1, 0, 0); g.strokeStyle = '#1a1c20'; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10); }
-      if (kind === 'E') { g.strokeStyle = '#1b1f23'; g.lineWidth = 3; for (let y = 10; y < h; y += 18) { g.beginPath(); g.moveTo(10, y); g.lineTo(w - 10, y); g.stroke(); } }
-    });
-  }
-  function doorEm(kind) {
-    return canvasTex(256, 256, (g, w, h) => {
-      g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
-      if (kind === 'D') { g.fillStyle = '#3e3'; g.fillRect(112, 120, 8, 18); }
-      const lock = lockOf(kind);
-      if (lock) {   // glowing card picture and light bars
-        g.fillStyle = lock.css; g.fillRect(100, 100, 56, 36); g.fillRect(0, 10, w, 5); g.fillRect(0, h - 15, w, 5); g.fillRect(96, 152, 64, 8);
-        g.fillStyle = '#fff'; g.fillRect(107, 107, 14, 11); g.fillRect(107, 125, 42, 4);
-      }
-      if (kind === 'B') { g.fillStyle = '#ff8a2a'; g.fillRect(0, 0, w, 8); g.fillRect(0, h - 8, w, 8); }
-      if (kind === 'E') { g.fillStyle = '#4fe36b'; for (const y of [50, 130]) { g.beginPath(); g.moveTo(128, y); g.lineTo(170, y + 50); g.lineTo(86, y + 50); g.fill(); } }
-    });
-  }
-  const doorMat = {};
-  for (const k of 'DBE' + LOCKS) doorMat[k] = new THREE.MeshStandardMaterial({ map: doorTex(k), emissiveMap: doorEm(k), emissive: 0xffffff, emissiveIntensity: 1.3, metalness: 0.6, roughness: 0.45, bumpMap: metalWall.bump, bumpScale: 1 });
 
   // ---------------- pickups, the mechanic, bolts, sand ----------------
   const makeMedkit = () => buildMedkit(THREE, H.RoundedBox), makeKeycard = color => buildKeycard(THREE, H.RoundedBox, color), makeCogCrate = () => buildCogCrate(THREE, H.RoundedBox);
@@ -202,6 +174,20 @@ export function setupDungeon(THREE, renderer, H) {
   camera = new THREE.PerspectiveCamera(66, 16 / 9, 0.02, 60);
   blaster = makeBlaster(); blaster.scale.setScalar(0.6); camera.add(blaster);
 
+  // ---------------- caged strip lamps: Ryan's concept art (models/glb/ceiling_lamp.glb), all drawn in one go ----------------
+  function hangLamps(sc, list) {
+    const n = list.length, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(); if (!n) return;
+    // the top of each lamp touches the ceiling in the base; in the cavern it hangs on two rods
+    const S = c => (c ? 1.15 : 0.8), drop = c => (c ? 0.55 : 0);
+    const inst = (geo, mat, f) => { const im = new THREE.InstancedMesh(geo, mat, n); list.forEach((l, i) => im.setMatrixAt(i, f(l))); im.frustumCulled = false; sc.add(im); return im; };
+    const at = ([x, h, z, c]) => m4.compose(V(x, h - drop(c) - 0.269 * S(c), z), q, V(S(c), S(c), S(c)));
+    const tube = new THREE.CylinderGeometry(0.027, 0.027, 0.57, 14); tube.rotateZ(Math.PI / 2); tube.translate(0, 0.07, 0);
+    const glow = inst(tube, new THREE.MeshBasicMaterial({ toneMapped: false }), at); list.forEach((l, i) => glow.setColorAt(i, new THREE.Color(l[3] ? 0xffd9a8 : 0xfffaf0)));
+    const rod = new THREE.CylinderGeometry(0.008, 0.008, 1, 6);
+    for (const sd of [-1, 1]) inst(rod, M.frame, ([x, h, z, c]) => m4.compose(V(x + sd * 0.262 * S(c), h - drop(c) / 2, z), q, V(1, Math.max(0.001, drop(c)), 1)));
+    loadGlb('ceiling_lamp').then(f => { if (sc !== scene) return; f.scene.traverse(o => { if (o.isMesh) { o.material.color.setScalar(0.9); inst(o.geometry, o.material, at); } }); }).catch(() => { });
+  }
+
   function build(dg) {
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0x020203);
@@ -227,7 +213,7 @@ export function setupDungeon(THREE, renderer, H) {
       for (let i = 0; i < 6; i++) B.n.push(nx, 0, nz);
       B.uv.push(u1, v0, u0, v1, u0, v0, u1, v0, u1, v1, u0, v1);
     };
-    const doors = [], trim = [];
+    const doors = [], trim = [], bay = [];
     for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) {
       const c = map[y][x];
       const open = c === '.' || isDoor(c);
@@ -235,6 +221,10 @@ export function setupDungeon(THREE, renderer, H) {
       const h = isDoor(c) ? Math.max(hAt(x, y - 1), hAt(x, y + 1)) : hAt(x, y);
       // the four sides (each wall quad is wound so its face looks into this cell)
       const sides = [[0, -1, x + 1, y, x, y], [0, 1, x, y + 1, x + 1, y + 1], [-1, 0, x, y, x, y + 1], [1, 0, x + 1, y + 1, x + 1, y]];
+      if (c === 'E') {   // the lift bay: metal walls, twice as deep as the map square
+        for (const z of [y, y + 1]) { if (map[y][x - 1] !== 'E') quad(M.metal, x, z, x, z + 1, 0, h); if (map[y][x + 1] !== 'E') quad(M.metal, x + 1, z + 1, x + 1, z, 0, h); }
+        quad(M.metal, x, y + 2, x + 1, y + 2, 0, h); bay.push([x, y]); continue;
+      }
       for (const [dx, dy, ax, az, bx, bz] of sides) {
         const nx = x + dx, ny = y + dy;
         if (solidAt(nx, ny)) {
@@ -248,31 +238,18 @@ export function setupDungeon(THREE, renderer, H) {
             trim.push([(ax + bx) / 2 + nX * 0.03, h - 0.05, (az + bz) / 2 + nZ * 0.03, ang, 1, 0.1, 0.07]);
           }
         }
-        else if (isDoor(map[ny] && map[ny][nx]) && h > DOOR_H) quad(M.rock, ax, az, bx, bz, DOOR_H, h);   // rock above a low door
+        else if (map[ny][nx] !== 'E' && isDoor(map[ny][nx]) && h > DOOR_H) quad(M.rock, ax, az, bx, bz, DOOR_H, h);   // rock above a low door
       }
       if (isDoor(c)) {
-        // two heavy door leaves that slide apart into the walls, set in a deep frame
+        // the blast door from Ryan's concept art (models/blastdoor.js): two halves that slide apart into the walls
         const ew = !solidAt(x - 1, y) || !solidAt(x + 1, y);   // passage runs east-west
         const g = new THREE.Group(); g.position.set(x + 0.5, 0, y + 0.5); if (ew) g.rotation.y = Math.PI / 2; scene.add(g);
-        const leaves = [-1, 1].map(sd => {
-          const geo = new THREE.BoxGeometry(0.5, DOOR_H, 0.16), uv = geo.attributes.uv;
-          const nz = geo.attributes.normal; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 0.5 + ((nz.getZ(i) < 0 ? -sd : sd) > 0 ? 0.5 : 0));
-          const m = new THREE.Mesh(geo, doorMat[c]); m.position.set(sd * 0.25, DOOR_H / 2, 0); g.add(m); return m;
-        });
-        // frame on both faces: posts and a lintel that stand out from the wall
-        for (const f of [-1, 1]) {
-          for (const sd of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.12, DOOR_H, 0.14), M.frame); p.position.set(sd * 0.47, DOOR_H / 2, f * 0.44); g.add(p); }
-          const l = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.14, 0.16), M.frame); l.position.set(0, DOOR_H - 0.07, f * 0.44); g.add(l);
-          const hz = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.05, 0.02), M.hazard); hz.position.set(0, DOOR_H - 0.07, f * 0.525); g.add(hz);
-        }
-        // the deep sides of the doorway
-        for (const sd of [-1, 1]) { const j = new THREE.Mesh(new THREE.BoxGeometry(0.06, DOOR_H, 0.9), M.frame); j.position.set(sd * 0.49, DOOR_H / 2, 0); g.add(j); }
-        const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 0.03), new THREE.MeshBasicMaterial({ color: 0xff3030, toneMapped: false }));
-        lamp.position.set(0.47, DOOR_H - 0.3, 0.52); g.add(lamp); const lamp2 = lamp.clone(); lamp2.material = lamp.material.clone(); lamp2.position.set(-0.47, DOOR_H - 0.3, -0.52); g.add(lamp2);
-        doors.push({ x, y, leaves, lamps: [lamp, lamp2], open: 0 });
+        const lock = lockOf(c), bd = buildBlastDoor(THREE, { lock: lock ? lock.css : null }); g.add(bd);
+        doors.push({ x, y, bd, open: 0, v: 0, shut: true });
       }
     }
     // all the wall trim in one draw call
+    for (let i = trim.length - 1; i >= 0; i--) if (trim[i][5] > 1 && doors.some(d => Math.hypot(trim[i][0] - d.x - 0.5, trim[i][2] - d.y - 0.5) < 0.95)) trim.splice(i, 1);   // no ribs through the door frames
     if (trim.length) {
       const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), M.frame, trim.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V(0, 1, 0);
       trim.forEach(([px, py, pz, a, sx, sy, sz], i) => { q.setFromAxisAngle(up, a); m4.compose(V(px, py, pz), q, V(sx, sy, sz)); im.setMatrixAt(i, m4); });
@@ -300,22 +277,36 @@ export function setupDungeon(THREE, renderer, H) {
       const o = new THREE.Mesh(g, m); o.position.set(mw / 2, 0.01, 9.5 + (mh - 9.5) / 2); scene.add(o); }
     plane(mw, mh - 9.5, M.rock, mw / 2, HIGH, 9.5 + (mh - 9.5) / 2, false, [mw / 4, (mh - 9.5) / 4]);
     // rock pillars where the map has 'S' blocks get a sand drift at their feet
+    const lampAt = [];
     // ceiling lamps: fixtures everywhere, real lights only on the nearest few
     for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) {
       if (map[y][x] === '#' || map[y][x] === 'R' || map[y][x] === 'S' || map[y][x] === 'C') continue;
       const cave = y >= 10;
       if (cave ? (x % 6 === 3 && y % 4 === 1) : (x % 4 === 2 && y % 3 === 1) || (y === 20 && x === 16)) {
         const hh = cave ? HIGH : LOW;
-        const lamp = new THREE.Mesh(cave ? new THREE.SphereGeometry(0.08, 12, 8) : new THREE.BoxGeometry(0.5, 0.03, 0.12), cave ? M.lampWarm : M.lamp);
-        lamp.position.set(x + 0.5, hh - 0.03, y + 0.5); scene.add(lamp);
-        if (cave) { const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.6, 6), M.frame); cable.position.set(x + 0.5, hh - 0.3, y + 0.5); lamp.position.y = hh - 0.6; scene.add(cable); }
-        fixtures.push({ p: V(x + 0.5, cave ? hh - 0.65 : hh - 0.15, y + 0.5), warm: cave });
+        if (!isDoor(map[y][x])) lampAt.push([x + 0.5, hh, y + 0.5, cave]);
+        fixtures.push({ p: V(x + 0.5, cave ? hh - 0.95 : hh - 0.26, y + 0.5), warm: cave });
       }
+    }
+    hangLamps(scene, lampAt);
+    // the cargo lift in its bay: Ryan's concept art (models/cargolift.js), short side to the room so you can walk on
+    let lift = null;
+    if (bay.length) {
+      const bx = bay.reduce((s, b) => s + b[0] + 0.5, 0) / bay.length, bz = bay[0][1], hw = bay.length / 2, put = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); scene.add(o); return o; };
+      lift = buildCargoLift(THREE); lift.rotation.y = Math.PI / 2; lift.position.set(bx, 0.02, bz + 1.02); scene.add(lift);
+      plane(hw * 2, 2, M.floor, bx, 0.02, bz + 1, true, [2, 2]); plane(hw * 2, 2, M.ceil, bx, HIGH - 0.01, bz + 1, false, [2, 2]);
+      lift.userData.lamps = [];
+      for (const sd of [-1, 1]) {
+        put(0.14, HIGH, 0.2, M.frame, bx + sd * (hw - 0.02), HIGH / 2, bz); put(0.05, 1.1, 0.02, M.hazard, bx + sd * (hw - 0.02), 0.75, bz - 0.105);
+        lift.userData.lamps.push(put(0.06, 0.16, 0.03, new THREE.MeshBasicMaterial({ color: 0xff3030, toneMapped: false }), bx + sd * (hw - 0.02), 1.5, bz - 0.11));
+      }
+      put(hw * 2 + 0.1, 0.2, 0.2, M.frame, bx, HIGH - 0.1, bz);
+      fixtures.push({ p: V(bx, HIGH - 0.5, bz + 0.9), warm: false });
     }
     lights = [];
     for (let i = 0; i < 8; i++) { const l = new THREE.PointLight(0xfff0d8, 0, 7, 1.3); scene.add(l); lights.push(l); }
     scene.add(pts);
-    level = { dg, doors, objs: new Map(), spare: [], w: mw, h: mh }; window.__dl = level; window.__sc = scene;
+    level = { dg, doors, lift, objs: new Map(), spare: [], w: mw, h: mh }; window.__dl = level; window.__sc = scene;
     // build every character now and compile all the shaders while loading, not in the middle of play
     for (const e of dg.ents) objFor(e);
     const extra = []; for (let i = 0; i < 3; i++) { const o = objFor({ kind: 'wraith' }); extra.push(o); }
@@ -354,8 +345,11 @@ export function setupDungeon(THREE, renderer, H) {
     const t = dg.t;
     // the camera is your eyes
     const bob = Math.sin(dg.bob) * 0.018;
-    camera.position.set(dg.px, EYE + bob - (dg.dead > 0 ? Math.min(0.4, dg.dead * 0.4) : 0), dg.py);
-    camera.lookAt(dg.px + Math.cos(dg.pa), EYE + bob - (dg.dead > 0 ? 0.3 : 0), dg.py + Math.sin(dg.pa));
+    // riding the lift: the deck rises and takes the player with it
+    const ride = dg.ride, L = level.lift, eye = EYE + (ride && L ? ride.on * (L.userData.deckY(ride.h) + 0.02) : 0);
+    if (L) { L.userData.setRise(ride ? ride.h : 0); for (const l of L.userData.lamps) l.material.color.set(dg.hasEngine ? 0x30ff60 : 0xff3030); }
+    camera.position.set(dg.px, eye + bob - (dg.dead > 0 ? Math.min(0.4, dg.dead * 0.4) : 0), dg.py);
+    camera.lookAt(dg.px + Math.cos(dg.pa), eye + bob - (dg.dead > 0 ? 0.3 : 0), dg.py + Math.sin(dg.pa));
     if (dg.dead > 0) camera.rotateZ(Math.min(0.5, dg.dead * 0.4));
     // blaster: sway with walking, kick and flash when firing
     blaster.position.set(0.11 + Math.cos(dg.bob) * 0.006, -0.1 + Math.abs(Math.sin(dg.bob)) * 0.007, -0.17 + dg.muzzle * 0.025);
@@ -371,15 +365,18 @@ export function setupDungeon(THREE, renderer, H) {
     // (they reopen as you or anything else comes near)
     for (const d of level.doors) {
       const c = dg.map[d.y][d.x], unlocked = c === '.' || c === 'o';
-      const near = Math.hypot(dg.px - d.x - 0.5, dg.py - d.y - 0.5) < 2.2 || dg.ents.some(e => !e.gone && e.kind !== 'health' && e.kind !== 'key' && Math.hypot(e.x - d.x - 0.5, e.y - d.y - 0.5) < 1.3);
-      const want = unlocked && (near || c === 'o') ? 1 : 0;
-      const was = d.open;
-      d.open = Math.min(1, Math.max(0, d.open + (want ? dt * 2.2 : -dt * 1.6)));
-      if (was > 0.98 && d.open <= 0.98 && typeof Sfx !== 'undefined' && Sfx.door) Sfx.door();
-      const k = d.open * d.open * (3 - 2 * d.open);
-      d.leaves[0].position.x = -0.25 - k * 0.46; d.leaves[1].position.x = 0.25 + k * 0.46;
-      for (const l of d.leaves) l.visible = k < 0.99;
-      for (const l of d.lamps) l.material.color.set(unlocked || c === 'D' ? 0x30ff60 : 0xff3030);
+      const near = Math.hypot(dg.px - d.x - 0.5, dg.py - d.y - 0.5) < 2.5 || dg.ents.some(e => !e.gone && e.kind !== 'health' && e.kind !== 'key' && Math.hypot(e.x - d.x - 0.5, e.y - d.y - 0.5) < 1.6);
+      const want = unlocked && (near || c === 'o') ? 1 : 0, w = want ? 7 : 4.6;
+      // heavy but smooth: the halves pick up speed, glide and settle, even when they change direction half way
+      for (let n = Math.max(1, Math.ceil(dt / 0.02)), h = dt / n; n > 0; n--) { d.v += (w * w * (want - d.open) - 2 * w * d.v) * h; d.open += d.v * h; }
+      if (Math.abs(want - d.open) < 0.002 && Math.abs(d.v) < 0.02) { d.open = want; d.v = 0; }
+      d.open = Math.min(1, Math.max(0, d.open));
+      const snd = typeof Sfx !== 'undefined';
+      if (want !== d.want) { if (d.want !== undefined && !(want && c === 'o') && snd && Sfx.door) Sfx.door(); d.want = want; }   // (the game logic plays the sound for the first opening)
+      if (!want && d.open < 0.02 && !d.shut) { d.shut = true; if (snd && Sfx.noise) Sfx.noise(0.12, 0.12, 220, 60); } else if (d.open > 0.1) d.shut = false;   // a soft thud as they meet
+      d.bd.userData.setOpen(d.open);
+      const moving = Math.abs(d.v) > 0.05;
+      d.bd.userData.setLamp(moving ? (dg.t * 5 % 1 < 0.6 ? 0xffa020 : 0x402000) : unlocked || c === 'D' ? 0x20ff50 : 0xff2020);
     }
     // characters and pickups
     for (const e of dg.ents) {
@@ -405,7 +402,7 @@ export function setupDungeon(THREE, renderer, H) {
       const face = Math.atan2(dg.px - e.x, dg.py - e.y);
       if (e.kind === 'health') { o.g.rotation.y = t * 0.6; }
       else if (e.kind === 'key') { o.g.position.y = 0.35 + Math.sin(t * 3) * 0.04; o.g.rotation.y = t * 1.5; }
-      else if (e.kind === 'engine') { o.g.rotation.y = 0.4; o.g.children.forEach(c => { if (c.userData.cog) { c.userData.spin(t); c.rotation.y = Math.sin(t * 0.5) * 0.5; c.position.y = 0.72 + Math.sin(t * 1.6) * 0.03; } }); }
+      else if (e.kind === 'engine') { o.g.rotation.y = Math.PI + 0.4; o.g.children.forEach(c => { if (c.userData.cog) { c.userData.spin(t); c.rotation.y = Math.sin(t * 0.5) * 0.5; c.position.y = 0.72 + Math.sin(t * 1.6) * 0.03; } }); }
       else if (o.kind === 'wraith') {
         o.g.rotation.y = face;
         const disguised = e.kind === 'mimic' && e.state === 'disguised';
