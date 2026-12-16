@@ -156,7 +156,7 @@ export function buildCogCrate(THREE, RB) {
   return g;
 }
 
-// ---------- servitor drone: the Red Comet's little helper (about 0.3 wide, looks along -z) ----------
+// ---------- servitor drone: the Red Comet's little helper (body about 0.3 wide plus its limbs, looks along -z) ----------
 export function buildDrone(THREE, RB) {
   const k = kit(THREE);
   const shell = std(THREE, { map: tex(THREE, 512, 256, (g, w, h) => {
@@ -179,19 +179,60 @@ export function buildDrone(THREE, RB) {
     k.add(new THREE.CylinderGeometry(0.022, 0.022, 0.05, 16), steel, s * 0.13, 0, 0.005, 0, 0, PI / 2);
     k.add(new RB(0.044, 0.085, 0.1, 3, 0.016), shell, s * 0.163, 0, 0.005); k.add(new RB(0.047, 0.02, 0.102, 2, 0.006), red, s * 0.163, 0.018, 0.005);
     k.add(new THREE.CylinderGeometry(0.015, 0.02, 0.02, 18), dark, s * 0.163, -0.048, 0.005); k.add(new THREE.CylinderGeometry(0.013, 0.013, 0.004, 18), cyan, s * 0.163, -0.058, 0.005);
-    // thin arms with an elbow and a three-finger gripper
-    k.add(new THREE.SphereGeometry(0.017, 14, 10), steel, s * 0.062, -0.1, -0.035);
-    k.add(new THREE.CylinderGeometry(0.0085, 0.0085, 0.09, 10), dark, s * 0.08, -0.14, -0.045, 0.2, 0, s * 0.42);
-    k.add(new THREE.SphereGeometry(0.0135, 12, 8), steel, s * 0.098, -0.18, -0.054);
-    k.add(new THREE.CylinderGeometry(0.007, 0.009, 0.08, 10), shell, s * 0.089, -0.2, -0.09, 1.1, 0, 0);
-    k.add(new THREE.SphereGeometry(0.0125, 12, 8), steel, s * 0.08, -0.219, -0.127);
-    for (let i = 0; i < 3; i++) { const a = i / 3 * PI * 2 + 0.5; k.add(new RB(0.005, 0.005, 0.034, 1, 0.002), steel, s * 0.08 + Math.cos(a) * 0.011, -0.224 + Math.sin(a) * 0.011, -0.148, -Math.sin(a) * 0.25, Math.cos(a) * 0.25); }
   }
   // antenna on top, scanner underneath
   k.add(new THREE.CylinderGeometry(0.026, 0.034, 0.016, 24), dark, 0, 0.124); k.add(new THREE.CylinderGeometry(0.0025, 0.0035, 0.075, 8), steel, 0.012, 0.165, 0.008);
   k.add(new THREE.SphereGeometry(0.0065, 10, 8), glow(THREE, 0xff4030, 3), 0.012, 0.204, 0.008);
   k.add(new THREE.CylinderGeometry(0.03, 0.02, 0.018, 24), dark, 0, -0.124); k.add(new THREE.CylinderGeometry(0.014, 0.014, 0.004, 20), cyan, 0, -0.134);
-  return k.done();
+
+  // four ribbed metal tentacles: two hang in front, two arch up over the back.
+  // Every joint is placed from the one before it, so the limbs can curl but never come apart.
+  const brass = std(THREE, { color: 0xb98a3a, metalness: 1, roughness: 0.32 }), up = new THREE.Vector3(0, 1, 0);
+  const N = 18, L = 0.019, limbs = [];
+  for (const s of [-1, 1]) {
+    limbs.push({ s, dir: [s * 0.62, -0.72, -0.32], size: 1, ph: s * 1.3, bend: u => [u < 0.45 ? 0.02 : 0.13, s * (u < 0.4 ? -0.07 : 0.14)] });
+    limbs.push({ s, dir: [s * 0.6, 0.42, 0.68], size: 0.95, ph: s * 2.1 + 2, bend: u => [u < 0.2 ? -0.02 : -0.17, s * (u < 0.5 ? -0.02 : 0.05)] });
+  }
+  const one = (fn) => { const q = kit(THREE); fn(q); return q.done().children[0].geometry; };   // several shapes, one geometry
+  const inst = (geo, mat, n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; return m; };
+  const ribs = inst(one(q => { q.add(new THREE.CylinderGeometry(0.0125, 0.0155, L * 0.42, 14), steel, 0, L * 0.3); q.add(new THREE.CylinderGeometry(0.0155, 0.0125, L * 0.26, 14), steel, 0, L * 0.64); }), steel, N * 4);
+  const core = inst(one(q => { q.add(new THREE.CylinderGeometry(0.0095, 0.0095, L * 1.5, 10), dark, 0, L * 0.5); q.add(new THREE.SphereGeometry(0.0112, 10, 8), dark); }), dark, N * 4);
+  const bands = inst(new THREE.TorusGeometry(0.0155, 0.003, 8, 18).rotateX(PI / 2), brass, 4 * 4);
+  const palms = inst(one(q => { q.add(new THREE.CylinderGeometry(0.019, 0.012, 0.016, 16), brass, 0, 0.005); q.add(new THREE.SphereGeometry(0.0165, 16, 8, 0, PI * 2, 0, PI / 2), brass, 0, 0.012); }), brass, 4);
+  const eyes = inst(new THREE.SphereGeometry(0.0075, 12, 8), cyan, 4);
+  // a hooked finger: starts inside the palm, bows out, comes back to a point
+  const hook = new THREE.CatmullRomCurve3([[0, -0.005], [0.011, 0.012], [0.015, 0.03], [0.004, 0.05]].map(([x, y]) => new THREE.Vector3(x, y, 0)));
+  const fingers = inst(one(q => { q.add(new THREE.TubeGeometry(hook, 12, 0.0036, 7), steel); q.add(new THREE.SphereGeometry(0.006, 10, 8), steel, 0.0015, 0); q.add(new THREE.SphereGeometry(0.005, 10, 8), steel, 0.0145, 0.026); q.add(new THREE.ConeGeometry(0.0036, 0.013, 7), steel, 0.0015, 0.0545, 0, 0, 0, 0.5); }), steel, 4 * 4);
+  for (const l of limbs) {   // ball sockets that join the limbs to the body
+    const d = new THREE.Vector3(...l.dir).normalize(), e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(up, d));
+    l.d = d; k.add(new THREE.CylinderGeometry(0.025, 0.033, 0.018, 20), dark, d.x * 0.119, d.y * 0.119, d.z * 0.119, e.x, e.y, e.z);
+    k.add(new THREE.TorusGeometry(0.025, 0.0035, 8, 24).rotateX(PI / 2), brass, d.x * 0.127, d.y * 0.127, d.z * 0.127, e.x, e.y, e.z);
+    k.add(new THREE.SphereGeometry(0.0205, 16, 10), steel, d.x * 0.129, d.y * 0.129, d.z * 0.129);
+  }
+  const g = k.done(); g.add(ribs, core, bands, palms, eyes, fingers);
+  const M = new THREE.Matrix4(), A = new THREE.Matrix4(), B = new THREE.Matrix4(), e = new THREE.Euler(), q = new THREE.Quaternion();
+  g.userData.sway = (t) => {   // call every frame with the time in seconds
+    limbs.forEach((l, li) => {
+      M.compose(l.d.clone().multiplyScalar(0.134), q.setFromUnitVectors(up, l.d), new THREE.Vector3(1, 1, 1));
+      let size = l.size;
+      for (let i = 0; i < N; i++) {
+        const u = i / (N - 1), b = l.bend(u), w = 0.012 + 0.035 * u;
+        size = l.size * (1 - 0.36 * u);
+        M.multiply(A.makeRotationFromEuler(e.set(b[0] + Math.sin(t * 1.1 + l.ph - u * 3) * w, 0, b[1] + Math.sin(t * 0.8 + l.ph * 2 - u * 2.4) * w)));
+        B.copy(M).multiply(A.makeScale(size, size, size));
+        ribs.setMatrixAt(li * N + i, B); core.setMatrixAt(li * N + i, B);
+        if (i % 5 === 1) bands.setMatrixAt(li * 4 + (i - 1) / 5, B);
+        M.multiply(A.makeTranslation(0, L * size, 0));
+      }
+      B.copy(M).multiply(A.makeScale(l.size, l.size, l.size)); palms.setMatrixAt(li, B);
+      eyes.setMatrixAt(li, A.makeTranslation(0, 0.025, 0).premultiply(B));
+      const open = 0.16 + 0.2 * Math.sin(t * 1.6 + l.ph * 3);
+      for (let f = 0; f < 4; f++) fingers.setMatrixAt(li * 4 + f, A.makeRotationY(f * PI / 2 + PI / 4).multiply(new THREE.Matrix4().makeTranslation(0.0125, 0.014, 0)).multiply(new THREE.Matrix4().makeRotationZ(-open)).premultiply(B));
+    });
+    for (const m of [ribs, core, bands, palms, eyes, fingers]) m.instanceMatrix.needsUpdate = true;
+  };
+  g.userData.sway(0);
+  return g;
 }
 
 // ---------- the old navy repair base on the Moon, for the landing (about 460 wide, hangar faces -z) ----------

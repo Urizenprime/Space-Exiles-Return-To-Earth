@@ -473,7 +473,7 @@ function cabinFrame(dt, st) {
   c.cam.fov = lerp3(68, 58, k);
   const sk = (t * 0.35) % 1; c.beam.position.z = lerp3(0.4, 2.0, sk); c.beamLight.position.z = c.beam.position.z;
   const blink = (t * 2 % 1) < 0.5; c.warn.intensity = blink ? 2.2 : 0.1; c.warnM.emissiveIntensity = blink ? 3 : 0.2;
-  for (const d of c.drones) { const s = d.userData.s; d.position.set(s * 0.95 + Math.sin(t * 1.3 + s) * 0.05, 1.15 + Math.cos(t * 1.7 + s) * 0.04, 1.7); d.lookAt(c.cam.position); d.rotateY(Math.PI); }
+  for (const d of c.drones) { const s = d.userData.s; d.position.set(s * 0.95 + Math.sin(t * 1.3 + s) * 0.05, 1.15 + Math.cos(t * 1.7 + s) * 0.04, 1.7); d.lookAt(c.cam.position); d.rotateY(Math.PI); d.userData.sway(t + s * 5); }
   c.earth.rotation.y += dt * 0.01;
   c.eMat.color.setRGB(1, 1, 1).lerp(new THREE.Color(0xe0b070), Math.min(1, (st.sand || 0) * 0.8));
   for (const g of c.tfs) { g.visible = !!st.view; if (st.view) { const u = g.userData; u.y -= dt * u.sp; if (u.y < 3) u.y = 12; g.position.set(u.x, u.y, u.z); } }
