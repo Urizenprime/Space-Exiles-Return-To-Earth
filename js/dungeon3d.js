@@ -207,6 +207,20 @@ export function setupDungeon(THREE, renderer, H) {
     loadGlb('ceiling_lamp').then(f => { if (sc !== scene) return; f.scene.traverse(o => { if (o.isMesh) { o.material.color.setScalar(0.9); inst(o.geometry, o.material, at); } }); }).catch(() => { });
   }
 
+  // ---------------- caged strip lamps: Ryan's concept art (models/glb/ceiling_lamp.glb), all drawn in one go ----------------
+  function hangLamps(sc, list) {
+    const n = list.length, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(); if (!n) return;
+    // the top of each lamp touches the ceiling in the base; in the cavern it hangs on two rods
+    const S = c => (c ? 1.15 : 0.8), drop = c => (c ? 0.55 : 0);
+    const inst = (geo, mat, f) => { const im = new THREE.InstancedMesh(geo, mat, n); list.forEach((l, i) => im.setMatrixAt(i, f(l))); im.frustumCulled = false; sc.add(im); return im; };
+    const at = ([x, h, z, c]) => m4.compose(V(x, h - drop(c) - 0.269 * S(c), z), q, V(S(c), S(c), S(c)));
+    const tube = new THREE.CylinderGeometry(0.027, 0.027, 0.57, 14); tube.rotateZ(Math.PI / 2); tube.translate(0, 0.07, 0);
+    const glow = inst(tube, new THREE.MeshBasicMaterial({ toneMapped: false }), at); list.forEach((l, i) => glow.setColorAt(i, new THREE.Color(l[3] ? 0xffd9a8 : 0xfffaf0)));
+    const rod = new THREE.CylinderGeometry(0.008, 0.008, 1, 6);
+    for (const sd of [-1, 1]) inst(rod, M.frame, ([x, h, z, c]) => m4.compose(V(x + sd * 0.262 * S(c), h - drop(c) / 2, z), q, V(1, Math.max(0.001, drop(c)), 1)));
+    loadGlb('ceiling_lamp').then(f => { if (sc !== scene) return; f.scene.traverse(o => { if (o.isMesh) { o.material.color.setScalar(0.9); inst(o.geometry, o.material, at); } }); }).catch(() => { });
+  }
+
   function build(dg) {
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0x020203);
