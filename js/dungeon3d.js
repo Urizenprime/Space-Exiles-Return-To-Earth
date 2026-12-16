@@ -162,17 +162,50 @@ export function setupDungeon(THREE, renderer, H) {
       const m = f.scene; m.scale.setScalar(0.25); m.position.set(0, -0.066, -0.2); g.add(m);
       m.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.material.color.setScalar(0.85); o.material.metalness = 0.55; g.userData.cell = o.material; } });
     }).catch(() => { });
+    // Ash's gloved hands, shaped round this blaster (models/glb/ash_hands.glb); the trigger finger has its own pivot
+    loadGlb('ash_hands').then(f => {
+      const m = f.scene; m.scale.setScalar(0.25); m.position.set(0, -0.066, -0.2); g.add(m);
+      m.traverse(o => { if (o.isMesh) o.frustumCulled = false; if (o.name === 'trigger') g.userData.trigger = o; });
+    }).catch(() => { });
     const flash = new THREE.Sprite(sparkMat.clone()); flash.material.color.set(0xff5050); flash.position.set(0, 0.012, -0.48); flash.scale.setScalar(0.16); g.add(flash);
     const fl = new THREE.PointLight(0xff5050, 0, 3, 2); fl.position.set(0, 0.05, -0.5); g.add(fl);
     g.userData = { flash, fl };
     g.rotation.y = 0.06;
     return g;
   }
+  // how the blaster and hands move: steps, breathing, a little lag when turning, and a kick when firing.
+  // st = { bob, pa, pitch, muzzle, t }; k = size of the view (1 in the base, bigger on the Moon)
+  function moveBlaster(b, dt, st, k = 1) {
+    const u = b.userData, mz = st.muzzle || 0, pit = st.pitch || 0, n = u.sway || (u.sway = { x: 0, y: 0, pa: st.pa, pit, bob: st.bob, walk: 0 }), d = Math.max(dt, 1e-3);
+    const turn = Math.atan2(Math.sin(st.pa - n.pa), Math.cos(st.pa - n.pa)), e = 1 - Math.exp(-dt * 9), lim = (v, m) => Math.max(-m, Math.min(m, v));
+    n.x += (lim(turn / d * 0.012, 0.05) - n.x) * e; n.y += (lim((pit - n.pit) / d * 0.012, 0.04) - n.y) * e;
+    n.walk += ((Math.abs(st.bob - n.bob) > 1e-4 ? 1 : 0) - n.walk) * (1 - Math.exp(-dt * 6)); n.pa = st.pa; n.pit = pit; n.bob = st.bob;
+    const br = Math.sin(st.t * 1.7), w = n.walk, kick = mz * mz;
+    b.position.set((0.1 + Math.cos(st.bob) * 0.006 * w - n.x * 0.35) * k, (-0.083 + Math.abs(Math.sin(st.bob)) * 0.007 * w + br * 0.0012 - n.y * 0.3 + kick * 0.004) * k, (-0.215 + kick * 0.03) * k);
+    b.rotation.set(mz * 0.12 + br * 0.004 - n.y * 0.6, 0.06 + n.x * 0.9, -n.x * 0.8 + Math.cos(st.bob) * 0.012 * w);
+    u.flash.visible = mz > 0.3; u.flash.material.rotation = Math.random() * 6; u.fl.intensity = mz * 3;
+    if (u.cell) u.cell.emissiveIntensity = 1.5 + 0.25 * Math.sin(st.t * 4) + mz * 2.5;   // the power cell flares with each shot
+    if (u.trigger) u.trigger.rotation.y = 0.22 * Math.min(1, mz * 1.6);   // the finger squeezes the trigger
+  }
 
   // ---------------- one level at a time ----------------
   let scene, camera, level = null, lights = [], fixtures = [], torch, blaster;
   camera = new THREE.PerspectiveCamera(66, 16 / 9, 0.02, 60);
-  blaster = makeBlaster(); blaster.scale.setScalar(0.6); camera.add(blaster);
+  blaster = makeBlaster(); blaster.scale.setScalar(0.65); camera.add(blaster);
+
+  // ---------------- caged strip lamps: Ryan's concept art (models/glb/ceiling_lamp.glb), all drawn in one go ----------------
+  function hangLamps(sc, list) {
+    const n = list.length, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(); if (!n) return;
+    // the top of each lamp touches the ceiling in the base; in the cavern it hangs on two rods
+    const S = c => (c ? 1.15 : 0.8), drop = c => (c ? 0.55 : 0);
+    const inst = (geo, mat, f) => { const im = new THREE.InstancedMesh(geo, mat, n); list.forEach((l, i) => im.setMatrixAt(i, f(l))); im.frustumCulled = false; sc.add(im); return im; };
+    const at = ([x, h, z, c]) => m4.compose(V(x, h - drop(c) - 0.269 * S(c), z), q, V(S(c), S(c), S(c)));
+    const tube = new THREE.CylinderGeometry(0.027, 0.027, 0.57, 14); tube.rotateZ(Math.PI / 2); tube.translate(0, 0.07, 0);
+    const glow = inst(tube, new THREE.MeshBasicMaterial({ toneMapped: false }), at); list.forEach((l, i) => glow.setColorAt(i, new THREE.Color(l[3] ? 0xffd9a8 : 0xfffaf0)));
+    const rod = new THREE.CylinderGeometry(0.008, 0.008, 1, 6);
+    for (const sd of [-1, 1]) inst(rod, M.frame, ([x, h, z, c]) => m4.compose(V(x + sd * 0.262 * S(c), h - drop(c) / 2, z), q, V(1, Math.max(0.001, drop(c)), 1)));
+    loadGlb('ceiling_lamp').then(f => { if (sc !== scene) return; f.scene.traverse(o => { if (o.isMesh) { o.material.color.setScalar(0.9); inst(o.geometry, o.material, at); } }); }).catch(() => { });
+  }
 
   // ---------------- caged strip lamps: Ryan's concept art (models/glb/ceiling_lamp.glb), all drawn in one go ----------------
   function hangLamps(sc, list) {
@@ -352,11 +385,7 @@ export function setupDungeon(THREE, renderer, H) {
     camera.lookAt(dg.px + Math.cos(dg.pa), eye + bob - (dg.dead > 0 ? 0.3 : 0), dg.py + Math.sin(dg.pa));
     if (dg.dead > 0) camera.rotateZ(Math.min(0.5, dg.dead * 0.4));
     // blaster: sway with walking, kick and flash when firing
-    blaster.position.set(0.11 + Math.cos(dg.bob) * 0.006, -0.1 + Math.abs(Math.sin(dg.bob)) * 0.007, -0.17 + dg.muzzle * 0.025);
-    blaster.rotation.x = dg.muzzle * 0.12;
-    blaster.userData.flash.visible = dg.muzzle > 0.3; blaster.userData.flash.material.rotation = Math.random() * 6;
-    blaster.userData.fl.intensity = dg.muzzle * 3;
-    if (blaster.userData.cell) blaster.userData.cell.emissiveIntensity = 1.5 + 0.25 * Math.sin(dg.t * 4) + dg.muzzle * 2.5;   // the power cell flares with each shot
+    moveBlaster(blaster, dt, dg);
     // nearest lamps get the real lights
     const here = V(dg.px, 1, dg.py);
     fixtures.sort((a, b) => a.p.distanceToSquared(here) - b.p.distanceToSquared(here));
@@ -443,5 +472,5 @@ export function setupDungeon(THREE, renderer, H) {
     return { scene, camera };
   }
   // distance to the wall straight ahead (for the blaster's hit test)
-  return { frame, M };
+  return { frame, M, makeBlaster, moveBlaster };
 }
