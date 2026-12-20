@@ -39,7 +39,7 @@ export function instanceAlien(THREE, src, matOpts = {}) {
   let mesh = null, skin = null; const skins = new Map();
   root.traverse(o => {
     if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; o.frustumCulled = false;
-    if (o.material && o.material.name === 'mouth') return;
+    if (o.material && (o.material.name === 'mouth' || o.material.name.startsWith('keep'))) return;   // e.g. Grainwraith v1's yellow hard hat
     const key = o.material && o.material.map ? o.material.map : o.material;
     if (!skins.has(key)) skins.set(key, alienMaterial(THREE, o.material, matOpts));
     const s = skins.get(key); if (!skin) { skin = s; mesh = o; }
