@@ -88,6 +88,8 @@ export function alienMaterial(THREE, src, opts = {}) {
           gHot = (1.0 - smoothstep(0.22, 0.45, gBase.g / r)) * (1.0 - smoothstep(0.18, 0.36, gBase.b / r)) * smoothstep(0.10, 0.40, r); }
         // blue cloth (a stolen human disguise half-way through crumbling, Grainwraith variant 1) keeps its own colour
         float gCloth = smoothstep(1.15, 1.45, gBase.b / max(gBase.r, 1e-4)) * smoothstep(0.03, 0.08, gBase.b);
+        // ...and so does its grey human skin (blue at least as strong as green, which no sand or rock pixel has)
+        gCloth = max(gCloth, smoothstep(0.97, 1.01, gBase.b / max(gBase.g, 1e-4)) * smoothstep(0.30, 0.42, gBase.r));
         { float lum = dot(gBase, vec3(0.299, 0.587, 0.114));
           vec3 tinted = mix(gBase, lum * uTint * 1.9, uTintAmt * (1.0 - gCloth));
           diffuseColor.rgb = mix(tinted, gBase, gHot); }
