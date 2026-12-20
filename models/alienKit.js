@@ -100,6 +100,14 @@ export function alienMaterial(THREE, src, opts = {}) {
         { float lum = dot(gBase, vec3(0.299, 0.587, 0.114));
           vec3 tinted = mix(gBase, lum * uTint * 1.9, uTintAmt * (1.0 - gCloth));
           diffuseColor.rgb = mix(tinted, gBase, gHot); }
+        if (gCloth > 0.01) {   // the stolen human parts keep crumbling to sand and re-forming, in slow drifting patches
+          vec2 q = vec2(vWP.x * 14.0 + vWP.z * 9.0, vWP.y * 14.0);
+          float n = aN(q + vec2(0.0, -uTime * 0.35)) * 0.6 + aN(q * 2.3 + vec2(uTime * 0.2, 1.7)) * 0.4;
+          float th = mix(0.80, 0.46, 0.5 + 0.5 * sin(uTime * 0.7 + aN(q * 0.4) * 6.2832));
+          float s = smoothstep(th, th + 0.06, n), rim = smoothstep(th - 0.06, th, n) * (1.0 - s);
+          float grit = 0.75 + 0.5 * aH(floor(vWP.xy * 300.0 + vec2(0.0, uTime * 30.0)));
+          diffuseColor.rgb = mix(diffuseColor.rgb, uSand * grit, s * gCloth) * (1.0 - 0.35 * rim * gCloth);
+        }
         if (uFlow > 0.0) {   // running sand: thin streams sliding down steep faces, a dusting on ledges
           vec3 wn = normalize(vWN);
           float side = 1.0 - abs(wn.y), top = smoothstep(0.6, 0.95, wn.y);
