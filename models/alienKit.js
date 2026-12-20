@@ -35,13 +35,20 @@ export function loadAlien(THREE, name) {
 export function instanceAlien(THREE, src, matOpts = {}) {
   const root = skeletonClone(src.scene);
   // the rock skin gets the glow/tint/sand material; a part named "mouth" (Colossus's lava throat) keeps its own
-  let mesh = null, skin = null;
+  // a part with its own texture (e.g. the stolen half face on Grainwraith variant 1) gets its own copy of the material
+  let mesh = null, skin = null; const skins = new Map();
   root.traverse(o => {
     if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; o.frustumCulled = false;
     if (o.material && o.material.name === 'mouth') return;
-    if (!skin) { skin = alienMaterial(THREE, o.material, matOpts); mesh = o; }
-    o.material = skin.material;
+    const key = o.material && o.material.map ? o.material.map : o.material;
+    if (!skins.has(key)) skins.set(key, alienMaterial(THREE, o.material, matOpts));
+    const s = skins.get(key); if (!skin) { skin = s; mesh = o; }
+    o.material = s.material;
   });
+  if (skins.size > 1) {   // one control for all of them
+    const all = [...skins.values()], first = skin;
+    skin = { ...first, setGlow: v => all.forEach(s => s.setGlow(v)), tick: dt => all.forEach(s => s.tick(dt)), setFlow: v => all.forEach(s => s.setFlow(v)), setGround: g => all.forEach(s => s.setGround(g)) };
+  }
   const mixer = new THREE.AnimationMixer(root), actions = {};
   for (const c of src.animations) actions[c.name] = mixer.clipAction(c);
   let cur = null, after = null;
