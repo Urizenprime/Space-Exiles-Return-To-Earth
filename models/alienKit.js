@@ -86,8 +86,10 @@ export function alienMaterial(THREE, src, opts = {}) {
         gBase = diffuseColor.rgb;
         { float r = max(gBase.r, 1e-4);
           gHot = (1.0 - smoothstep(0.22, 0.45, gBase.g / r)) * (1.0 - smoothstep(0.18, 0.36, gBase.b / r)) * smoothstep(0.10, 0.40, r); }
+        // blue cloth (a stolen human disguise half-way through crumbling, Grainwraith variant 1) keeps its own colour
+        float gCloth = smoothstep(1.15, 1.45, gBase.b / max(gBase.r, 1e-4)) * smoothstep(0.03, 0.08, gBase.b);
         { float lum = dot(gBase, vec3(0.299, 0.587, 0.114));
-          vec3 tinted = mix(gBase, lum * uTint * 1.9, uTintAmt);
+          vec3 tinted = mix(gBase, lum * uTint * 1.9, uTintAmt * (1.0 - gCloth));
           diffuseColor.rgb = mix(tinted, gBase, gHot); }
         if (uFlow > 0.0) {   // running sand: thin streams sliding down steep faces, a dusting on ledges
           vec3 wn = normalize(vWN);
@@ -99,7 +101,7 @@ export function alienMaterial(THREE, src, opts = {}) {
           // grainy, not liquid: only some specks of each stream catch sand, and they twinkle as they slide
           float speck = step(0.55, aH(floor(vWP.xy * 260.0 + vec2(0.0, uTime * 40.0)) + floor(vWP.z * 260.0)));
           float grit = 0.75 + 0.5 * aH(floor(vWP.xz * 300.0));
-          float k = clamp(top * 0.3 * speck + streams * 0.3 * speck, 0.0, 0.35) * uFlow * (1.0 - gHot);
+          float k = clamp(top * 0.3 * speck + streams * 0.3 * speck, 0.0, 0.35) * uFlow * (1.0 - gHot) * (1.0 - 0.6 * gCloth);
           diffuseColor.rgb = mix(diffuseColor.rgb, uSand * grit, k);
         }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
