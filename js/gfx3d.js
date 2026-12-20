@@ -644,6 +644,8 @@ function bakeSteamship() {
   const pause = () => new Promise(r => setTimeout(r, 0));   // let the page keep drawing between the big steps
   // start downloading the rigged alien models straight away (about 10 MB); the title doesn't wait for them
   const aliens = Promise.all(['duster', 'grainwraith', 'colossus'].map(n => loadAlien(THREE, n))).catch(e => console.warn('alien models', e));
+  // then the four Grainwraith sub-variants (about 14 MB), in the background
+  aliens.then(() => Promise.all([1, 2, 3, 4].map(k => loadAlien(THREE, 'grainwraith_v' + k)))).catch(e => console.warn('grainwraith variants', e));
   try {
     // 1) just what the title screen needs: the Red Comet view. Show it as soon as it is ready.
     planetMaterials(); await pause();

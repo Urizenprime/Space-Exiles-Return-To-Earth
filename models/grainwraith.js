@@ -4,7 +4,9 @@
 //  flying grains, a sand pool on the floor, and the scatter-into-sand dodge.
 //  buildGrainwraith(THREE, opts) -> { group, update(dt), setAttack(bool), setMove(bool), hit(), die(), scatter(), setGround(g), play(clip), clips(), ready }
 //  Rigged on Ryan's PC: clips Idle, Move, Attack, Hit, Death.
-//  opts: { lights: bool, ground: 'sand' | 'moon' | colour }  (Grainwraiths take the colour of the ground)
+//  opts: { lights: bool, ground: 'sand' | 'moon' | colour, variant: 0..4 }  (Grainwraiths take the colour of the ground)
+//  variant 0 is the original; 1 to 4 are the sub-variants (glb/grainwraith_v1..v4.glb, made locally with
+//  ComfyUI + TRELLIS.2 on Ryan's PC, same bones and clips).
 //  About 2.45 units tall, base at y = 0, faces +z.
 // ============================================================
 import { loadAlien, instanceAlien, fitModel, GROUND } from './alienKit.js';
@@ -18,7 +20,7 @@ export function buildGrainwraith(THREE, opts = {}) {
 
   // ---------- the model ----------
   let inst = null;
-  const ready = loadAlien(THREE, 'grainwraith').then(src => {
+  const ready = loadAlien(THREE, opts.variant ? 'grainwraith_v' + opts.variant : 'grainwraith').then(src => {
     inst = instanceAlien(THREE, src, { glow: 2.4, flow: 0.5 }); skin = inst.skin; figure.add(inst.root);
     fitModel(THREE, inst.root, { height: H, yBottom: 0 }); inst.play('Idle'); applyGround(ground);
   });

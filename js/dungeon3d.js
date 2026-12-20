@@ -11,6 +11,7 @@
 import { buildCargoLift } from '../models/cargolift.js';
 import { buildBlastDoor } from '../models/blastdoor.js';
 import { buildGrainwraith } from '../models/grainwraith.js';
+let wraithLook = 0;   // which Grainwraith look the next new one gets (0 = original, 1-4 = sub-variants)
 import { buildColossus } from '../models/colossus.js';
 import { buildMedkit, buildKeycard, buildCogCrate } from '../models/props.js';
 import { buildMechanic } from '../models/mechanic.js';
@@ -357,7 +358,7 @@ export function setupDungeon(THREE, renderer, H) {
     if (e.kind === 'boss') { const c = buildColossus(THREE, { ground: 'moon' }); c.group.scale.setScalar(0.5); o = { kind: 'boss', m: c, g: c.group }; }
     else if ((e.kind === 'wraith' || e.kind === 'mimic') && level.spare.length) { o = level.spare.pop(); o.last = null; o.morphFx = false; o.deadT = null; o.moving = false; o.flash = 0; o.atk = false; o.m.setAttack(false); o.m.setMove(false); o.m.play('Idle', { fade: 0 }); if (e.kind === 'mimic') { if (o.mc) o.mc.reset(); else addMechanic(o); } level.objs.set(e, o); return o; }
     else if (e.kind === 'wraith' || e.kind === 'mimic') {
-      const w = buildGrainwraith(THREE, { ground: 'moon' }); w.group.scale.setScalar(0.42);
+      const w = buildGrainwraith(THREE, { ground: 'moon', variant: (wraithLook++) % 5 }); w.group.scale.setScalar(0.42);   // take turns: original + 4 sub-variants
       const g = new THREE.Group(); g.add(w.group);
       o = { kind: 'wraith', m: w, g }; if (e.kind === 'mimic') addMechanic(o);
     }
