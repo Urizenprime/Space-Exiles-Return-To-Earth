@@ -35,20 +35,13 @@ export function loadAlien(THREE, name) {
 export function instanceAlien(THREE, src, matOpts = {}) {
   const root = skeletonClone(src.scene);
   // the rock skin gets the glow/tint/sand material; a part named "mouth" (Colossus's lava throat) keeps its own
-  // a part with its own texture (e.g. the stolen half face on Grainwraith variant 1) gets its own copy of the material
-  let mesh = null, skin = null; const skins = new Map();
+  let mesh = null, skin = null;
   root.traverse(o => {
     if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; o.frustumCulled = false;
-    if (o.material && (o.material.name === 'mouth' || o.material.name.startsWith('keep'))) return;   // e.g. Grainwraith v1's yellow hard hat
-    const key = o.material && o.material.map ? o.material.map : o.material;
-    if (!skins.has(key)) skins.set(key, alienMaterial(THREE, o.material, matOpts));
-    const s = skins.get(key); if (!skin) { skin = s; mesh = o; }
-    o.material = s.material;
+    if (o.material && o.material.name === 'mouth') return;
+    if (!skin) { skin = alienMaterial(THREE, o.material, matOpts); mesh = o; }
+    o.material = skin.material;
   });
-  if (skins.size > 1) {   // one control for all of them
-    const all = [...skins.values()], first = skin;
-    skin = { ...first, setGlow: v => all.forEach(s => s.setGlow(v)), tick: dt => all.forEach(s => s.tick(dt)), setFlow: v => all.forEach(s => s.setFlow(v)), setGround: g => all.forEach(s => s.setGround(g)) };
-  }
   const mixer = new THREE.AnimationMixer(root), actions = {};
   for (const c of src.animations) actions[c.name] = mixer.clipAction(c);
   let cur = null, after = null;
@@ -93,21 +86,9 @@ export function alienMaterial(THREE, src, opts = {}) {
         gBase = diffuseColor.rgb;
         { float r = max(gBase.r, 1e-4);
           gHot = (1.0 - smoothstep(0.22, 0.45, gBase.g / r)) * (1.0 - smoothstep(0.18, 0.36, gBase.b / r)) * smoothstep(0.10, 0.40, r); }
-        // blue cloth (a stolen human disguise half-way through crumbling, Grainwraith variant 1) keeps its own colour
-        float gCloth = smoothstep(1.15, 1.45, gBase.b / max(gBase.r, 1e-4)) * smoothstep(0.03, 0.08, gBase.b);
-        // ...and so does its grey human skin (blue at least as strong as green, which no sand or rock pixel has)
-        gCloth = max(gCloth, smoothstep(0.97, 1.01, gBase.b / max(gBase.g, 1e-4)) * smoothstep(0.30, 0.42, gBase.r));
         { float lum = dot(gBase, vec3(0.299, 0.587, 0.114));
-          vec3 tinted = mix(gBase, lum * uTint * 1.9, uTintAmt * (1.0 - gCloth));
+          vec3 tinted = mix(gBase, lum * uTint * 1.9, uTintAmt);
           diffuseColor.rgb = mix(tinted, gBase, gHot); }
-        if (gCloth > 0.01) {   // the stolen human parts keep crumbling to sand and re-forming, in slow drifting patches
-          vec2 q = vec2(vWP.x * 14.0 + vWP.z * 9.0, vWP.y * 14.0);
-          float n = aN(q + vec2(0.0, -uTime * 0.35)) * 0.6 + aN(q * 2.3 + vec2(uTime * 0.2, 1.7)) * 0.4;
-          float th = mix(0.80, 0.46, 0.5 + 0.5 * sin(uTime * 0.7 + aN(q * 0.4) * 6.2832));
-          float s = smoothstep(th, th + 0.06, n), rim = smoothstep(th - 0.06, th, n) * (1.0 - s);
-          float grit = 0.75 + 0.5 * aH(floor(vWP.xy * 300.0 + vec2(0.0, uTime * 30.0)));
-          diffuseColor.rgb = mix(diffuseColor.rgb, uSand * grit, s * gCloth) * (1.0 - 0.35 * rim * gCloth);
-        }
         if (uFlow > 0.0) {   // running sand: thin streams sliding down steep faces, a dusting on ledges
           vec3 wn = normalize(vWN);
           float side = 1.0 - abs(wn.y), top = smoothstep(0.6, 0.95, wn.y);
@@ -118,7 +99,7 @@ export function alienMaterial(THREE, src, opts = {}) {
           // grainy, not liquid: only some specks of each stream catch sand, and they twinkle as they slide
           float speck = step(0.55, aH(floor(vWP.xy * 260.0 + vec2(0.0, uTime * 40.0)) + floor(vWP.z * 260.0)));
           float grit = 0.75 + 0.5 * aH(floor(vWP.xz * 300.0));
-          float k = clamp(top * 0.3 * speck + streams * 0.3 * speck, 0.0, 0.35) * uFlow * (1.0 - gHot) * (1.0 - 0.6 * gCloth);
+          float k = clamp(top * 0.3 * speck + streams * 0.3 * speck, 0.0, 0.35) * uFlow * (1.0 - gHot);
           diffuseColor.rgb = mix(diffuseColor.rgb, uSand * grit, k);
         }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
